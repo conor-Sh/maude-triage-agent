@@ -577,6 +577,59 @@ class TestRiskSignals:
         )
         assert "injury" in suppressed["detail"]
 
+    def test_denied_non_keyword_harm_beyond_thirty_char_window_is_suppressed(self):
+        narrative = (
+            "The patient did not have any fever, chills, or infection according "
+            "to the discharge notes. The device was returned for analysis and the "
+            "investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the patient did not have any fever, chills, or infection",
+            recommended_urgency="Routine_Log",
+            risk_signals=["infection"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+
+    def test_generic_harm_denial_signal_is_suppressed(self):
+        narrative = (
+            "The pump occlusion alarm sounded during use and no injury was "
+            "reported by the patient. The device was returned to the manufacturer "
+            "for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the pump occlusion alarm sounded during use",
+            recommended_urgency="Routine_Log",
+            risk_signals=["no injury was reported"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+
+    def test_generic_harm_denial_with_contrastive_finding_still_escalates(self):
+        narrative = (
+            "The alarm sounded and no injury was reported, but the device caught "
+            "fire in the clinic. The device was returned to the manufacturer for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the device caught fire in the clinic",
+            recommended_urgency="Routine_Log",
+            risk_signals=["no injury was reported, but the device caught fire"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == [
+            "no injury was reported, but the device caught fire"
+        ]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+
     def test_combined_negated_keyword_and_contrastive_harm_escalates(self):
         narrative = (
             "The patient was not hospitalized but developed a severe infection at "

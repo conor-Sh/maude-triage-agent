@@ -529,6 +529,12 @@ override has a second, model-assisted layer that stays fully auditable:
   "respiratory arrest", "hemorrhage"/"haemorrhage", "transfusion", and "permanent
   injury". Specific phrases are preferred over a bare "broken" to avoid device
   false positives, and negation handling is preserved.
+- **Fail-safe negation semantics.** A specific finding expressed as an absence
+  ("no pulse was detected", "pronounced deceased") is genuine harm and escalates.
+  Only a clear same-clause denial of generic harm ("no injury", "no harm",
+  "not hospitalized", "injury was not reported") is suppressed, honoring
+  contrastive boundaries; ambiguous wording prefers over-escalation over missing
+  harm.
 - **Tests and data.** Guardrail tests cover grounded escalation, ungrounded
   flagging, the real "SENT TO HOSPITAL ... BROKEN ARM" injury case, and the
   expansion/negation cases. `data/demo_results.json` and `data/eval_results.json`

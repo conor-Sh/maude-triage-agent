@@ -223,12 +223,17 @@ as "broken reservoir tube" does not create a false positive. Basic negation
 handling recognises phrases such as "patient was not hospitalized," and `burn-in`
 is filtered as a known false positive.
 
-**Documented limits.** Both layers can miss harms described in unusual phrasing,
-the negation window is deliberately simple, and the keyword floor can still
-produce false positives (for example a hospitalisation the narrative explicitly
-attributes to an unrelated cause). The model-proposed signals are only trustworthy
-because they are verified verbatim, and the list is not a substitute for clinical
-judgement. That is why the result is a handover, not a decision.
+**Documented limits and fail-safe trade-off.** Both layers can miss harms described
+in unusual phrasing, the negation window is deliberately simple, and the keyword
+floor can still produce false positives (for example a hospitalisation the narrative
+explicitly attributes to an unrelated cause). The filter is tuned so that a specific
+finding expressed as an absence ("no pulse was detected", "pronounced deceased") is
+treated as genuine harm and escalates, while an explicit same-clause denial of
+generic harm ("no injury was reported", "not hospitalized") is suppressed. When the
+wording is ambiguous it prefers over-escalation over missing harm, so expect some
+false alarms. The model-proposed signals are only trustworthy because they are
+verified verbatim, and the list is not a substitute for clinical judgement. That is
+why the result is a handover, not a decision.
 
 ### 4. PII / GDPR redaction
 

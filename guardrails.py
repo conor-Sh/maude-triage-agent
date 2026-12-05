@@ -134,13 +134,25 @@ CONTRASTIVE_BOUNDARY_RE = re.compile(
 )
 
 CLAUSE_BOUNDARY_RE = re.compile(
-    r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while|and)\b",
+    r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while|and|which|who|where)\b",
     re.IGNORECASE,
 )
 
 DENIAL_AFTER_RE = re.compile(
     r"^\s*(?:was|were|is|are|has been|have been|had been)\s+(?:not|never)\s+"
     r"(?:reported|noted|documented|recorded|mentioned)\b",
+    re.IGNORECASE,
+)
+
+GENERIC_HARM_DENIAL_RE = re.compile(
+    r"^\s*(?:the\s+)?(?:patient\s+)?(?:"
+    r"(?:no|without|denies?|denied|negative for|ruled out)\s+"
+    r"(?:any\s+|evidence\s+of\s+)?(?:injur(?:y|ies)|harm)"
+    r"(?:\s+(?:was|were|is|are|has been|have been|had been)\s+"
+    r"(?:reported|noted|documented|recorded|mentioned))?"
+    r"|(?:injur(?:y|ies)|harm)\s+(?:was|were|is|are|has been|have been|had been)\s+"
+    r"(?:not|never)\s+(?:reported|noted|documented|recorded|mentioned)"
+    r")(?:\s+(?:by\b.*)?)?$",
     re.IGNORECASE,
 )
 
@@ -282,8 +294,10 @@ def _last_clause(window: str) -> str:
 
 def _signal_is_negated(narrative: str, start: int, end: int) -> bool:
     """Negation check for grounded signals without a keyword-floor harm term."""
-    clause = _last_clause(narrative[max(0, start - 30) : start]).lower()
+    clause = _last_clause(narrative[max(0, start - 60) : start]).lower()
     if any(cue in clause for cue in NEGATION_CUES):
+        return True
+    if GENERIC_HARM_DENIAL_RE.match(narrative[start:end]):
         return True
     return bool(DENIAL_AFTER_RE.match(narrative[end:]))
 
