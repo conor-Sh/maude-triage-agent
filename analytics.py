@@ -1,0 +1,115 @@
+"""Deterministic analytics for processed triage results.
+
+The Streamlit Analytics tab and the tests both use these pure functions. No
+numbers are typed into the UI: every count, rate, and cross-tab is derived from
+the structured extraction and guardrail output.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any, Iterable
+
+GUARDRAIL_STATUSES = [
+    "passed",
+    "safety_override",
+    "abstention",
+    "hallucination_warning",
+]
+
+URGENCY_ORDER = [
+    "Routine_Log",
+    "QA_Investigation",
+    "Urgent_Vigilance_Escalation",
+]
+
+
+def guardrail_status(flags: Iterable[str] | None) -> str:
+    """Collapse guardrail flags into one display status with precedence."""
+    flag_set = set(flags or [])
+    if "HALLUCINATION_WARNING" in flag_set:
+        return "hallucination_warning"
+    if "INSUFFICIENT_DATA_ABSTENTION" in flag_set:
+        return "abstention"
+    if "SAFETY_OVERRIDE_TRIGGERED" in flag_set:
+        return "safety_override"
+    return "passed"
+
+
+def _shorten(text: str | None, limit: int = 64) -> str:
+    value = (text or "unknown").strip() or "unknown"
+    return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
+
+
+def payload_to_row(payload: dict[str, Any]) -> dict[str, Any]:
+    """Normalise one pipeline payload into a flat analytics row."""
+    guardrail = payload["guardrails"]
+    display = guardrail.display_extraction
+    return {
+        "report_key": payload.get("report_key"),
+        "root_cause_category": display.get("root_cause_category"),
+        "failure_mode": _shorten(display.get("failure_mode")),
+        "routed_to": display.get("routed_to"),
+        "recommended_urgency": guardrail.final_urgency,
+        "clinical_harm_detected": bool(display.get("clinical_harm_detected")),
+        "guardrail_status": guardrail_status(guardrail.flags),
+        "flags": list(guardrail.flags),
+    }
+
+
+def summarise_rows(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate flat analytics rows into counts, rates, and a cross-tab."""
+    row_list = list(rows)
+    total = len(row_list)
+
+    def counts(field: str) -> dict[str, int]:
+        counter = Counter(str(row.get(field) or "unknown") for row in row_list)
+        return dict(counter.most_common())
+
+    failure_mode_counts = counts("failure_mode")
+    root_cause_counts = counts("root_cause_category")
+    owner_counts = counts("routed_to")
+    urgency_counts = counts("recommended_urgency")
+
+    guardrail_counts = {status: 0 for status in GUARDRAIL_STATUSES}
+    for row in row_list:
+        status = row.get("guardrail_status") or "passed"
+        guardrail_counts[status] = guardrail_counts.get(status, 0) + 1
+
+    any_safety_override_flag_count = sum(
+        1 for row in row_list if "SAFETY_OVERRIDE_TRIGGERED" in (row.get("flags") or [])
+    )
+
+    harm_count = sum(1 for row in row_list if row.get("clinical_harm_detected"))
+    harm_rate = harm_count / total if total else 0.0
+
+    owners = sorted(owner_counts)
+    urgencies = [urgency for urgency in URGENCY_ORDER if urgency in urgency_counts]
+    urgencies += sorted(set(urgency_counts) - set(urgencies))
+    crosstab: dict[str, dict[str, int]] = {
+        owner: {urgency: 0 for urgency in urgencies} for owner in owners
+    }
+    for row in row_list:
+        owner = str(row.get("routed_to") or "unknown")
+        urgency = str(row.get("recommended_urgency") or "unknown")
+        crosstab.setdefault(owner, {urgency: 0 for urgency in urgencies})
+        if urgency not in crosstab[owner]:
+            crosstab[owner][urgency] = 0
+        crosstab[owner][urgency] += 1
+
+    return {
+        "total_reports": total,
+        "failure_mode_counts": failure_mode_counts,
+        "root_cause_counts": root_cause_counts,
+        "owner_counts": owner_counts,
+        "urgency_counts": urgency_counts,
+        "guardrail_status_counts": guardrail_counts,
+        "any_safety_override_flag_count": any_safety_override_flag_count,
+        "clinical_harm_count": harm_count,
+        "clinical_harm_rate": round(harm_rate, 4),
+        "urgency_owner_crosstab": crosstab,
+    }
+
+
+def summarise_payloads(payloads: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    return summarise_rows(payload_to_row(payload) for payload in payloads)
