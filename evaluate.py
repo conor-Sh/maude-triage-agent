@@ -174,7 +174,8 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
                 "urgency_raised": guardrail.urgency_raised,
                 "grounded_risk_signals": list(guardrail.grounded_risk_signals),
                 "ungrounded_risk_signals": list(guardrail.ungrounded_risk_signals),
-                "risk_signal_escalated": bool(guardrail.grounded_risk_signals),
+                "risk_signal_escalated": bool(guardrail.grounded_risk_signals)
+                and guardrail.urgency_raised,
                 "abstained": guardrail.abstained,
                 "grounding_retry": grounding_retry_used,
                 "grounding_retry_succeeded": grounding_retry_succeeded,

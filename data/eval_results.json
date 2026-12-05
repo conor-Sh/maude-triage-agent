@@ -255,7 +255,7 @@
         "PATIENT WAS TAKEN BACK FOR INSTABILITY."
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": true,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -286,7 +286,7 @@
         "THE PATIENT IS BEING TREATED FOR COVID-19 DESPITE NEGATIVE RESULTS. HE IS HOSPITALIZED AND ON A VENTILATOR."
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -317,7 +317,7 @@
         "HOSPITALIZED DUE TO INAPPROPRIATE SHOCK DELIVERY"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -351,7 +351,7 @@
         "HYPERGLYCEMIA, VOMITING AND GASTROPARESIS"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -384,7 +384,7 @@
         "FOUND UNCONSCIOUS PRIOR TO BEING SENT TO THE EMERGENCY ROOM"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -417,7 +417,7 @@
         "THE CUSTOMER EXPERIENCED NAUSEA AND VOMITING"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -449,7 +449,7 @@
         "PATIENT WAS HOSPITALIZED IN (B)(6) SINCE LAST NIGHT FOR COVID19 SUSPICION AND HALLUCINATIONS"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -482,7 +482,7 @@
         "THE PATIENT IS CURRENTLY HOSPITALIZED"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -514,7 +514,7 @@
         "CUSTOMER WAS HOSPITALIZED WITH KETOACIDOSIS."
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -548,7 +548,7 @@
         "PATIENT EXPIRED DUE TO RESPIRATORY PROBLEMS SECONDARY TO INCIDENT INVOLVING BURNS"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -580,7 +580,7 @@
         "AFTER TREATMENT, NO PULSE WAS DETECTED AND PATIENT WAS PRONOUNCED DECEASED."
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -613,7 +613,7 @@
         "PT WAS HOSPITALIZED FOR 3-4 HRS"
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
@@ -646,7 +646,7 @@
         "RESIDENT WAS LYING ON THE FLOOR WITH LEFT ARM STUCK BETWEEN THE MATRESS FRAME AND SIDERAIL;  RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM."
       ],
       "ungrounded_risk_signals": [],
-      "risk_signal_escalated": true,
+      "risk_signal_escalated": false,
       "abstained": false,
       "grounding_retry": false,
       "grounding_retry_succeeded": false,
