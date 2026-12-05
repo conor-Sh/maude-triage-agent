@@ -181,8 +181,10 @@ Rules:
   verified by a deterministic check later, so accuracy matters more than completeness.
 - recommended_urgency: Routine_Log for low-risk device faults; QA_Investigation for engineering or
   batch issues; Urgent_Vigilance_Escalation when patient harm or a serious public-health risk is reported.
-- routed_to: QA_Engineering for device faults; Regulatory_Vigilance for reportability/recall concerns;
-  Clinical_Safety for patient harm or clinical follow-up.
+- routed_to: QA_Engineering for routine device faults; Regulatory_Vigilance for reportability/recall
+  concerns, including a malfunction with no reported injury that could cause death or serious injury
+  if it recurred (for example a failure that could stop or delay insulin delivery, cardiac support,
+  or another life-sustaining therapy); Clinical_Safety for patient harm or clinical follow-up.
 - This output is decision support only. A human always approves it.
 """
 

@@ -486,6 +486,18 @@ def render_evaluation() -> None:
         f"abstentions: {metrics.get('abstention_count', 0)}"
     )
 
+    row3 = st.columns(4)
+    row3[0].metric("Root-cause accuracy", f"{metrics.get('root_cause_accuracy', 0):.0%}")
+    row3[1].metric("Routing accuracy", f"{metrics.get('routing_accuracy', 0):.0%}")
+    row3[2].metric("Recall-match accuracy", f"{metrics.get('recall_match_accuracy', 0):.0%}")
+    row3[3].metric("Reports with a recall match", metrics.get("recall_found_count", 0))
+    st.caption(
+        f"Labelled for root cause: {metrics.get('root_cause_labelled_count', 0)} · "
+        f"routing: {metrics.get('routing_labelled_count', 0)} · "
+        f"recall expectation: {metrics.get('recall_match_labelled_count', 0)}. "
+        "Accuracy compares the post-guardrail result against the illustrative hand labels."
+    )
+
     st.markdown("### Urgency confusion vs submitter event_type")
     confusion = results.get("urgency_confusion") or {}
     if confusion:
@@ -569,21 +581,21 @@ def main() -> None:
 
     st.title("MAUDE Triage Agent")
     st.caption(
-        "Safety-first triage for real openFDA device adverse-event reports. "
-        "Grounded extraction, deterministic guardrails, human QA handover."
+        "Device-failure triage for real openFDA adverse-event reports: failure → root cause → "
+        "owning team → recall cross-reference → similar events → urgency/harm → human handover."
     )
 
     st.markdown(
         """
         <div class="trust-hero">
-          <div class="trust-eyebrow">RESPONSIBLE-AI FIRST</div>
-          <div class="trust-title">A grounded assistant, not an autonomous regulator.</div>
+          <div class="trust-eyebrow">DEVICE-FAILURE TRIAGE</div>
+          <div class="trust-title">From a messy adverse-event report to a reviewable handover.</div>
           <div class="trust-copy">
-            Every clinical claim must be backed by a verbatim quote. High-risk language
-            triggers a deterministic override, thin reports abstain instead of guessing,
-            and every output stops at a QA specialist for approval. MAUDE and the live
-            recall cross-reference are the real-world setting that makes these safety
-            choices matter.
+            Each report moves through device failure → root cause → owning team → recall
+            cross-reference → similar events → urgency and harm → human handover. A
+            deterministic safety layer grounds every claim, abstains on thin reports, and
+            stops at a QA specialist; that responsible-AI pillar is what makes the triage
+            trustworthy.
           </div>
         </div>
         """,

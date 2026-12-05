@@ -545,3 +545,23 @@ override has a second, model-assisted layer that stays fully auditable:
   the fail-safe escalation of a proposed denial, and the keyword-floor negation
   cases. `data/demo_results.json` and `data/eval_results.json` are regenerated with
   the new schema.
+
+---
+
+## Addendum: triage-workflow framing, walkthrough, and evaluation extensions
+
+- The README and the app's first screen lead with the device-failure triage
+  workflow (failure -> root cause -> owning team -> recall cross-reference ->
+  similar events -> urgency/harm -> human handover). Responsible-AI safety is the
+  supporting pillar.
+- A 60-second walkthrough uses real cached reports for five scenarios: a routine
+  malfunction routed to QA_Engineering, a reportable no-injury malfunction routed
+  to Regulatory_Vigilance, a mislabelled Malfunction with harm escalated, an
+  abstention, and a recall match.
+- The system prompt routes a no-injury malfunction that could cause death or
+  serious injury on recurrence to Regulatory_Vigilance as a reportability concern.
+- `data/hand_labels.json` gains illustrative `root_cause_category` and `routed_to`
+  for all 19 cached reports plus `recall_match_expected`; `evaluate.py` and the
+  Evaluation tab render root-cause accuracy, routing accuracy, and recall-match
+  accuracy alongside the existing metrics.
+- The guardrail design is unchanged.

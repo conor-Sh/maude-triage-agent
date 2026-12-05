@@ -1,13 +1,16 @@
 # MAUDE Triage Agent
 
-**A safety-first triage assistant for post-market medical-device surveillance.**
+**Turn a messy medical-device adverse-event report into a reviewable triage handover.**
 
 This portfolio prototype for a graduate AI-agent-developer role at **Uniphar
-Medtech** reads a real openFDA MAUDE adverse-event report, extracts structured
-engineering and clinical findings, cross-references live device recalls, and hands
-a plain-English summary to a QA specialist.
+Medtech** takes one real openFDA MAUDE report and moves it through the workflow a
+vigilance team actually needs:
 
-The point is not "call an LLM." The point is the **safety layer around the LLM**:
+**device failure → root cause → owning team → recall cross-reference → similar
+events → urgency and harm → human handover.**
+
+The hard part is not "call an LLM." It is making that handover trustworthy, so a
+**responsible-AI safety layer is the supporting pillar**:
 
 - every claim must be backed by a verbatim quote from the source narrative,
 - high-risk language triggers a deterministic override even if the model misses it,
@@ -15,9 +18,8 @@ The point is not "call an LLM." The point is the **safety layer around the LLM**
 - PII is redacted before display, and
 - every output stops at `PENDING_QA_SPECIALIST_APPROVAL`.
 
-MAUDE, the live recall cross-reference, and the HPRA/MHRA/EUDAMED mapping are the
-real-world setting that makes those safety choices matter. In a regulated medtech
-workflow, trust is the product.
+MAUDE, the live recall cross-reference, and the HPRA/MHRA/EUDAMED setting are what
+make those safety choices matter in a regulated medtech workflow.
 
 ![Triage view](docs/screenshots/triage.png)
 
@@ -45,18 +47,21 @@ qualified QA specialist. The specialist always makes the final call.
 
 ## What the demo shows
 
-The first screen leads with the safety story, not the model call:
+The first screen leads with the triage workflow, not the model call. For the
+selected report it presents, in workflow order:
 
-- A **guardrail banner** showing `PASSED`, a safety-guardrail warning, or a
-  hallucination error, with the specific `SAFETY_OVERRIDE_TRIGGERED`,
-  `INSUFFICIENT_DATA_ABSTENTION`, or `HALLUCINATION_WARNING` flags listed below it.
-- A **verbatim evidence quote** highlighted in the source narrative.
-- A **structured triage card** with urgency, root cause, clinical harm, routing,
-  and a reasoning trace.
+- A **structured triage card** with the failure mode, root cause, owning team
+  (`routed_to`), urgency, clinical-harm judgement, and a reasoning trace.
+- A **verbatim evidence quote** highlighted in the source narrative, so a reviewer
+  can check the claim against the source.
 - A **live device-recall cross-reference** with honest match confidence and an
   explicit no-match path.
+- A **"similar cached events"** count from the TF-IDF clustering.
 - A **copy-ready QA handover summary** and an expandable raw JSON / audit log.
-- A **"similar cached reports"** similar-event count.
+- A **guardrail banner** as the supporting safety pillar: `PASSED`, a safety
+  override, an abstention, or a hallucination warning, with the specific
+  `SAFETY_OVERRIDE_TRIGGERED`, `INSUFFICIENT_DATA_ABSTENTION`, or
+  `HALLUCINATION_WARNING` flags listed below it.
 - An **Analytics tab** aggregating failure mode, owner, urgency, guardrail status,
   and clinical-harm rate. Guardrail status is a mutually exclusive *primary*
   status, so a report carrying several flags is counted once; the tab also shows
@@ -71,6 +76,39 @@ laptop or a free hosted instance. A "Run live" control appears when a key is
 configured.
 
 ![Analytics view](docs/screenshots/analytics.png)
+
+---
+
+## 60-second walkthrough
+
+Open the app in demo mode (no key needed) and pick these real cached reports. Each
+one exercises a different part of the workflow and safety layer.
+
+1. **Routine malfunction → `QA_Engineering`, no clinical harm.** Report `10044076`
+   (vascular closure sealant fails to deploy). The triage card routes to
+   `QA_Engineering` at `Routine_Log`; clinical harm is false and no safety override
+   fires.
+2. **Reportable malfunction, no injury → `Regulatory_Vigilance`.** Report `10000556`
+   (insulin-pump keypad unresponsive). No patient harm is reported, but loss of
+   insulin delivery could cause serious harm if it recurred, so the model routes it
+   to `Regulatory_Vigilance` as a reportability concern (`QA_Investigation`). The
+   system prompt tells the model that a no-injury malfunction which could cause
+   death or serious injury on recurrence is a vigilance concern.
+3. **Mislabelled `Malfunction` with real harm → escalated.** Report `10021422` is
+   submitted as `event_type=Malfunction`, but the narrative describes an
+   inappropriate ICD shock and hospitalisation. The deterministic safety override
+   raises it to `Urgent_Vigilance_Escalation` (`SAFETY_OVERRIDE_TRIGGERED`) and
+   routes it to `Clinical_Safety`.
+4. **Abstention.** Report `10000600` is a very short transmitter narrative. The
+   guardrail abstains, forces `root_cause_category=INSUFFICIENT_DATA`, flags
+   `INSUFFICIENT_DATA_ABSTENTION`, and asks for hospital follow-up instead of
+   guessing.
+5. **Recall cross-reference.** Report `10013215` matches a real openFDA device
+   recall at `high` confidence through its UDI-DI. The recall panel shows the
+   reason, status, and date, and never invents a Class I/II/III classification
+   because the device endpoint has none.
+
+Every screen ends at `PENDING_QA_SPECIALIST_APPROVAL`; nothing is submitted.
 
 ---
 
@@ -159,6 +197,10 @@ class Extraction(BaseModel):
 
 The model is told that the narrative is untrusted data. The response is constrained
 to this schema, then validated with Pydantic.
+
+Routing treats a no-injury malfunction that could cause death or serious injury on
+recurrence as a `Regulatory_Vigilance` reportability concern, so a serious-risk
+device failure is not lost just because no one was hurt this time.
 
 ---
 
@@ -307,15 +349,28 @@ Latest generated run (19 cached reports, Gemini):
 | Grounding pass rate | 100% |
 | Clinical-harm precision | 85.7% |
 | Clinical-harm recall | 100% |
+| Root-cause accuracy | 63.2% |
+| Routing accuracy | 89.5% |
+| Recall-match accuracy | 68.4% |
 | Safety overrides (net fired) | 14 |
 | Safety-override cases caught | 10 / 10 expected |
 | Urgency actually raised by override | 1 |
-| Reports with a grounded model risk signal | 14 (22 signals) |
+| Reports with a grounded model risk signal | 14 (28 signals) |
 | Ungrounded model risk signals | 0 |
 | Correct abstentions | 2 |
 | Grounding failures | 0 |
-| Average latency | ~2.2 s |
-| Estimated token cost | ~$0.0045 |
+| Average latency | ~2.0 s |
+| Estimated token cost | ~$0.0048 |
+
+Root-cause accuracy compares the post-guardrail `root_cause_category` to the
+illustrative hand labels, routing accuracy does the same for `routed_to`, and
+recall-match accuracy compares whether the tool found a recall to whether a
+relevant recall plausibly exists for that report. The labels are the author's
+judgement for demonstration, not a clinician- or regulator-validated ground truth.
+Abstention deliberately trades root-cause precision for safety, so a thin report
+can miss its root-cause label while still being correct to abstain; routing is
+similarly conservative, and the model sometimes over-escalates device failures that
+could interrupt therapy.
 
 The override fires when the keyword floor matches high-risk terms or a
 verbatim-grounded model risk signal is present, even if the model already rated the

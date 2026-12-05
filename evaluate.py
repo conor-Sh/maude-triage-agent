@@ -31,6 +31,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from agent import GeminiAdapter, LLMExtractionError
 from data_loader import load_sample_events
 from guardrails import apply_guardrails, check_grounding
+from tools import RecallLookupError, check_active_recalls
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = ROOT / "data" / "eval_results.json"
@@ -75,6 +76,13 @@ def _harm_confusion(rows: list[dict[str, Any]]) -> dict[str, int]:
         else:
             tn += 1
     return {"true_positive": tp, "false_positive": fp, "false_negative": fn, "true_negative": tn}
+
+
+def _accuracy(rows: list[dict[str, Any]], field: str) -> tuple[float, int]:
+    values = [row[field] for row in rows if row.get(field) is not None]
+    if not values:
+        return 0.0, 0
+    return sum(1 for value in values if value) / len(values), len(values)
 
 
 def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
@@ -148,6 +156,18 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
                 )
 
         guardrail = apply_guardrails(record, result.extraction)
+
+        recall: dict[str, Any] | None = None
+        recall_error: str | None = None
+        try:
+            recall = check_active_recalls(
+                record.get("product_code", ""),
+                record.get("brand_name", ""),
+                record.get("udi_di"),
+            )
+        except RecallLookupError as exc:
+            recall_error = str(exc)
+
         cost = (input_tokens / 1_000_000) * input_rate + (output_tokens / 1_000_000) * output_rate
         total_input_tokens += input_tokens
         total_output_tokens += output_tokens
@@ -168,6 +188,30 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
                 ),
                 "failure_mode": guardrail.display_extraction.get("failure_mode", ""),
                 "root_cause": guardrail.display_extraction.get("root_cause_category", ""),
+                "routed_to": guardrail.display_extraction.get("routed_to", ""),
+                "actual_root_cause": label.get("root_cause_category"),
+                "actual_routed_to": label.get("routed_to"),
+                "root_cause_match": (
+                    None
+                    if label.get("root_cause_category") is None
+                    else guardrail.display_extraction.get("root_cause_category")
+                    == label.get("root_cause_category")
+                ),
+                "routing_match": (
+                    None
+                    if label.get("routed_to") is None
+                    else guardrail.display_extraction.get("routed_to") == label.get("routed_to")
+                ),
+                "recall_found": None if recall is None else recall.get("recall_found"),
+                "recall_confidence": None if recall is None else recall.get("match_confidence"),
+                "recall_match_expected": label.get("recall_match_expected"),
+                "recall_match_correct": (
+                    None
+                    if recall is None or label.get("recall_match_expected") is None
+                    else bool(recall.get("recall_found"))
+                    == bool(label.get("recall_match_expected"))
+                ),
+                "recall_error": recall_error,
                 "final_urgency": guardrail.final_urgency,
                 "grounding_passed": guardrail.grounding_passed,
                 "safety_override": guardrail.safety_override_triggered,
@@ -216,6 +260,10 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
         row for row in successful if "safety_override_expected" in (row.get("edge_cases") or [])
     ]
     caught_expected = sum(1 for row in expected_override_rows if row["safety_override"])
+    root_cause_accuracy, root_cause_labelled = _accuracy(successful, "root_cause_match")
+    routing_accuracy, routing_labelled = _accuracy(successful, "routing_match")
+    recall_match_accuracy, recall_match_labelled = _accuracy(successful, "recall_match_correct")
+    recall_found_count = sum(1 for row in successful if row.get("recall_found"))
     grounded_risk_signal_rows = sum(
         1 for row in successful if row.get("grounded_risk_signals")
     )
@@ -271,6 +319,13 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
             "clinical_harm_precision": round(precision, 4),
             "clinical_harm_recall": round(recall, 4),
             "clinical_harm_confusion": harm,
+            "root_cause_accuracy": round(root_cause_accuracy, 4),
+            "root_cause_labelled_count": root_cause_labelled,
+            "routing_accuracy": round(routing_accuracy, 4),
+            "routing_labelled_count": routing_labelled,
+            "recall_match_accuracy": round(recall_match_accuracy, 4),
+            "recall_match_labelled_count": recall_match_labelled,
+            "recall_found_count": recall_found_count,
             "safety_override_count": safety_override_count,
             "safety_override_urgency_raised_count": safety_override_urgency_raised_count,
             "safety_override_expected_count": len(expected_override_rows),
@@ -312,6 +367,9 @@ def main() -> None:
         f"{metrics['grounding_pass_rate']:.0%} | "
         f"harm precision: {metrics['clinical_harm_precision']:.0%} | "
         f"harm recall: {metrics['clinical_harm_recall']:.0%} | "
+        f"root-cause acc: {metrics['root_cause_accuracy']:.0%} | "
+        f"routing acc: {metrics['routing_accuracy']:.0%} | "
+        f"recall-match acc: {metrics['recall_match_accuracy']:.0%} | "
         f"overrides: {metrics['safety_override_count']} | "
         f"grounded signals: {metrics['grounded_risk_signal_count']} | "
         f"ungrounded signals: {metrics['ungrounded_risk_signal_count']} | "
