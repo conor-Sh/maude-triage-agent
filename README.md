@@ -561,7 +561,8 @@ the tests.
 │   ├── conftest.py
 │   ├── test_guardrails.py
 │   ├── test_tools.py
-│   └── test_analytics.py
+│   ├── test_analytics.py
+│   └── test_demo_artifacts.py
 ├── .streamlit/
 │   └── config.toml         # committed theme / server settings
 ├── plan.md                 # authoritative build plan

@@ -410,9 +410,11 @@ This keeps the hosted demo deterministic and free to run.
 │   ├── hand_labels.json    # hand-labelled harm set
 │   └── eval_results.json   # generated benchmark results
 ├── tests/
+│   ├── conftest.py         # shared fixtures
 │   ├── test_guardrails.py  # deterministic unit tests
 │   ├── test_tools.py       # mocked HTTP tests
-│   └── test_analytics.py   # analytics aggregation tests
+│   ├── test_analytics.py   # analytics aggregation tests
+│   └── test_demo_artifacts.py  # generated demo/eval artifact checks
 ├── .streamlit/
 │   └── config.toml         # committed theme / server settings
 ├── requirements.txt
@@ -567,4 +569,4 @@ override has a second, model-assisted layer that stays fully auditable:
   for all 19 cached reports plus `recall_match_expected`; `evaluate.py` and the
   Evaluation tab render root-cause accuracy, routing accuracy, and recall-match
   accuracy alongside the existing metrics.
-- The guardrail design is unchanged.
+- This framing and evaluation extension leaves the guardrail design unchanged.
