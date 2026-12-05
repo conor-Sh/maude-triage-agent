@@ -311,14 +311,3 @@ def extract_findings(
     """Extract structured findings for one normalised MAUDE record."""
     client = adapter or GeminiAdapter()
     return client.extract(record, correction=correction)
-
-
-def extraction_to_dict(result: ExtractionResult) -> dict[str, Any]:
-    return {
-        "extraction": result.extraction.model_dump(),
-        "latency_ms": result.latency_ms,
-        "input_tokens": result.input_tokens,
-        "output_tokens": result.output_tokens,
-        "model": result.model,
-        "provider": result.provider,
-    }

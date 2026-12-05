@@ -454,12 +454,14 @@ This keeps the hosted demo deterministic and free to run.
 
 ## 10. Responsible AI and compliance framing
 
-**Framing decision (captain-approved):** lead as responsible-AI/safety-first,
-grounded in the medtech regulatory domain — "A grounded in C". The README hero,
-the app's first screen, and the demo narrative lead with trust and safety
-(guardrails, abstention, PII redaction, human handover), with MAUDE, recall
-cross-referencing, and the HPRA/MHRA/EUDAMED mapping as the real-world setting
-that makes those safety choices matter.
+**Framing decision (captain-approved):** lead with the device-failure triage
+workflow, grounded in the medtech regulatory domain — "A grounded in C". The
+README hero, the app's first screen, and the demo narrative lead with the triage
+workflow (device failure → root cause → owning team → recall cross-reference →
+similar events → urgency/harm → human handover), with responsible-AI safety as
+the supporting trust pillar (guardrails, abstention, PII redaction, human
+handover), and MAUDE, recall cross-referencing, and the HPRA/MHRA/EUDAMED mapping
+as the real-world setting that makes those safety choices matter.
 
 - **Decision support, not a medical device.** The tool does not diagnose or
   treat; it drafts a triage summary for a qualified human.

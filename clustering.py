@@ -118,7 +118,3 @@ def find_similar_events(
 
     scored.sort(key=lambda item: item["similarity"], reverse=True)
     return scored[:top_n]
-
-
-def cluster_count(record: dict[str, Any], events: Iterable[dict[str, Any]]) -> int:
-    return len(find_similar_events(record, events))
