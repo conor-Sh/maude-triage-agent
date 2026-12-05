@@ -508,3 +508,6 @@ clinical decision-making. The `meta.disclaimer` from openFDA applies.
 - A production version would add authentication, a proper audit store, HPRA/MHRA/
   EUDAMED ingestion, internal complaint/ERP integration, and a validated evaluation
   protocol with clinician review.
+
+The deliverable is this repository, the README, and the demo screenshots. No video
+is included.
