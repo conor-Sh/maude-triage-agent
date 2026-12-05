@@ -406,6 +406,8 @@ def render_analytics(demo_payloads: dict[str, Any], live_results: dict[str, Any]
     with left:
         st.markdown("### Root cause category")
         st.bar_chart({"count": summary["root_cause_counts"]}, horizontal=True)
+        st.markdown("### Failure mode")
+        st.bar_chart({"count": summary["failure_mode_counts"]}, horizontal=True)
         st.markdown("### Owner")
         st.bar_chart({"count": summary["owner_counts"]}, horizontal=True)
     with right:
