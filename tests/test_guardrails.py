@@ -9,6 +9,7 @@ from guardrails import (
     PENDING_STATUS,
     apply_guardrails,
     assess_abstention,
+    build_handover_summary,
     check_grounding,
     detect_high_risk_terms,
     detect_prompt_injection,
@@ -308,6 +309,54 @@ class TestRiskSignals:
         )
         assert result.safety_terms == []
 
+    def test_risk_signal_audit_does_not_claim_raise_when_already_urgent(self):
+        narrative = (
+            "The insulin pump delivered an incorrect dose overnight. The patient "
+            "developed a severe infection at the infusion site and required "
+            "intravenous antibiotics in the clinic. The device was returned for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="required intravenous antibiotics in the clinic",
+            recommended_urgency="Urgent_Vigilance_Escalation",
+            risk_signals=["required intravenous antibiotics in the clinic"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.safety_terms == []
+        assert result.urgency_raised is False
+        detail = next(
+            entry["detail"]
+            for entry in result.audit_log
+            if entry["outcome"] == "RISK_SIGNAL_OVERRIDE_TRIGGERED"
+        )
+        assert "Urgency raised from" not in detail
+        assert "already rated the case urgent" in detail
+
+    def test_risk_signal_audit_with_keyword_override_does_not_falsely_claim_raise(self):
+        narrative = (
+            "The patient was hospitalized with diabetic ketoacidosis (DKA) after the "
+            "insulin pump delivered an incorrect dose. The patient required "
+            "intravenous antibiotics in the clinic. The device was returned for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="required intravenous antibiotics in the clinic",
+            recommended_urgency="Urgent_Vigilance_Escalation",
+            risk_signals=["required intravenous antibiotics in the clinic"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.safety_terms
+        assert result.urgency_raised is False
+        detail = next(
+            entry["detail"]
+            for entry in result.audit_log
+            if entry["outcome"] == "RISK_SIGNAL_OVERRIDE_TRIGGERED"
+        )
+        assert "already raised urgency" not in detail
+        assert "keyword override already found the case urgent" in detail
+
     def test_ungrounded_risk_signal_flagged_but_not_escalated(self):
         narrative = (
             "The customer reported that the insulin pump reservoir was damaged "
@@ -386,3 +435,32 @@ class TestRiskSignals:
     def test_negated_expanded_term_is_respected(self):
         narrative = "Imaging showed no fracture and the patient was discharged home."
         assert "fracture" not in detect_high_risk_terms("Malfunction", narrative)
+
+
+class TestHandoverSummary:
+    def test_detected_harm_without_summary_uses_neutral_fallback(self):
+        narrative = "The patient was sent to hospital and received treatment for a broken arm."
+        record = make_record(narrative, event_type="Injury")
+        extraction = make_extraction(
+            evidence_quote="received treatment for a broken arm",
+            clinical_harm_detected=True,
+            clinical_harm_summary=None,
+            recommended_urgency="QA_Investigation",
+        )
+        result = apply_guardrails(record, extraction)
+        summary = build_handover_summary(record, result)
+        assert "Clinical harm: Yes - summary not provided" in summary
+        assert "Clinical harm: Yes - No patient harm reported." not in summary
+
+    def test_detected_harm_with_summary_renders_summary(self):
+        narrative = "The patient was sent to hospital and received treatment for a broken arm."
+        record = make_record(narrative, event_type="Injury")
+        extraction = make_extraction(
+            evidence_quote="received treatment for a broken arm",
+            clinical_harm_detected=True,
+            clinical_harm_summary="Broken arm requiring hospital treatment.",
+            recommended_urgency="QA_Investigation",
+        )
+        result = apply_guardrails(record, extraction)
+        summary = build_handover_summary(record, result)
+        assert "Clinical harm: Yes - Broken arm requiring hospital treatment." in summary

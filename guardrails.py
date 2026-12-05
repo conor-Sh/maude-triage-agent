@@ -465,32 +465,31 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         final.recommended_urgency = "Urgent_Vigilance_Escalation"
         if "SAFETY_OVERRIDE_TRIGGERED" not in flags:
             flags.append("SAFETY_OVERRIDE_TRIGGERED")
-        if not safety_terms:
-            audit.append(
-                {
-                    "step": "risk_signal_override",
-                    "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-                    "detail": (
-                        "Model-proposed risk signals were verified verbatim against the "
-                        "narrative: " + "; ".join(grounded_risk_signals) + ". "
-                        f"Urgency raised from {original_urgency} to Urgent_Vigilance_Escalation. "
-                        "The override is additive only."
-                    ),
-                }
+        if urgency_raised:
+            urgency_detail = (
+                f"Urgency raised from {original_urgency} to Urgent_Vigilance_Escalation."
+            )
+        elif safety_terms:
+            urgency_detail = (
+                "The keyword override already found the case urgent, so urgency was "
+                "not changed."
             )
         else:
-            audit.append(
-                {
-                    "step": "risk_signal_override",
-                    "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-                    "detail": (
-                        "Model-proposed risk signals were verified verbatim against the "
-                        "narrative: " + "; ".join(grounded_risk_signals) + ". "
-                        "The keyword override already raised urgency, so it was not changed. "
-                        "The override is additive only."
-                    ),
-                }
+            urgency_detail = (
+                "The model already rated the case urgent, so urgency was not lowered "
+                "or changed."
             )
+        audit.append(
+            {
+                "step": "risk_signal_override",
+                "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
+                "detail": (
+                    "Model-proposed risk signals were verified verbatim against the "
+                    "narrative: " + "; ".join(grounded_risk_signals) + ". "
+                    + urgency_detail + " The override is additive only."
+                ),
+            }
+        )
     else:
         audit.append(
             {
@@ -653,7 +652,10 @@ def build_handover_summary(
 ) -> str:
     """Deterministic plain-English handover for the QA specialist."""
     triage = result.display_extraction
-    harm = triage.get("clinical_harm_summary") or "No patient harm reported."
+    if triage.get("clinical_harm_detected"):
+        harm_text = "Yes - " + (triage.get("clinical_harm_summary") or "summary not provided")
+    else:
+        harm_text = "No"
     lines = [
         f"QA handover - report {record.get('mdr_report_key', 'unknown')}",
         f"Device: {triage.get('device_identified') or record.get('brand_name') or 'not identified'}",
@@ -661,7 +663,7 @@ def build_handover_summary(
         "",
         f"Failure mode: {triage.get('failure_mode')}",
         f"Root cause category: {triage.get('root_cause_category')}",
-        f"Clinical harm: {'Yes - ' + harm if triage.get('clinical_harm_detected') else 'No'}",
+        f"Clinical harm: {harm_text}",
         f"Recommended urgency: {result.final_urgency}",
         f"Routed to: {triage.get('routed_to')}",
     ]
