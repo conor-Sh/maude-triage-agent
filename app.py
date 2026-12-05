@@ -28,7 +28,7 @@ except ImportError:  # pragma: no cover - optional dependency
     pass
 
 from agent import LLMConfigurationError, LLMExtractionError
-from analytics import summarise_payloads
+from analytics import payload_to_row, summarise_payloads
 from data_loader import fetch_live_event, load_sample_events
 from guardrails import PENDING_STATUS
 from pipeline import payload_from_dict, run_pipeline
@@ -277,7 +277,7 @@ def render_similar(similar: list[dict[str, Any]]) -> None:
                 }
                 for item in similar
             ],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
     else:
@@ -379,27 +379,41 @@ def render_analytics(demo_payloads: dict[str, Any], live_results: dict[str, Any]
     col3.metric("Safety overrides", guardrail_counts.get("safety_override", 0))
     col4.metric("Abstentions", guardrail_counts.get("abstention", 0))
 
-    st.markdown("### Failure mode")
-    st.caption("Grouped by the model's failure-mode text, truncated for readability.")
-    st.bar_chart({"count": summary["failure_mode_counts"]}, horizontal=True)
+    st.markdown("### Failure modes")
+    st.caption(
+        "Each processed report's extracted failure mode, with routing, harm, and guardrail outcome."
+    )
+    rows = [payload_to_row(payload) for payload in merged.values()]
+    mode_rows = [
+        {
+            "report": row["report_key"],
+            "failure_mode": row["failure_mode"],
+            "owner": row["routed_to"],
+            "urgency": row["recommended_urgency"],
+            "harm": "yes" if row["clinical_harm_detected"] else "no",
+            "guardrail": row["guardrail_status"],
+        }
+        for row in rows
+    ]
+    st.dataframe(mode_rows, width="stretch", hide_index=True)
 
-    st.markdown("### Root cause category")
-    st.bar_chart({"count": summary["root_cause_counts"]})
-
-    st.markdown("### Owner")
-    st.bar_chart({"count": summary["owner_counts"]})
-
-    st.markdown("### Urgency")
-    st.bar_chart({"count": summary["urgency_counts"]})
-
-    st.markdown("### Guardrail status")
-    st.bar_chart({"count": guardrail_counts})
+    left, right = st.columns(2)
+    with left:
+        st.markdown("### Root cause category")
+        st.bar_chart({"count": summary["root_cause_counts"]}, horizontal=True)
+        st.markdown("### Owner")
+        st.bar_chart({"count": summary["owner_counts"]}, horizontal=True)
+    with right:
+        st.markdown("### Urgency")
+        st.bar_chart({"count": summary["urgency_counts"]}, horizontal=True)
+        st.markdown("### Guardrail status")
+        st.bar_chart({"count": guardrail_counts}, horizontal=True)
 
     st.markdown("### Urgency × owner")
     crosstab = summary["urgency_owner_crosstab"]
     if crosstab:
         rows = [{"owner": owner, **counts} for owner, counts in crosstab.items()]
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        st.dataframe(rows, width="stretch", hide_index=True)
     else:
         st.caption("No cross-tab data.")
 
@@ -455,14 +469,14 @@ def render_evaluation() -> None:
         rows = []
         for event_type, counts in confusion.items():
             rows.append({"event_type": event_type, **counts})
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        st.dataframe(rows, width="stretch", hide_index=True)
     else:
         st.caption("No confusion matrix recorded.")
 
     st.markdown("### Per-report results")
     per_report = results.get("per_report") or []
     if per_report:
-        st.dataframe(per_report, use_container_width=True, hide_index=True)
+        st.dataframe(per_report, width="stretch", hide_index=True)
     else:
         st.caption("No per-report rows recorded.")
 
@@ -605,7 +619,7 @@ def main() -> None:
             st.session_state.selected_key = selected_key
 
         if key_available:
-            if st.button("Fetch a random live report", use_container_width=True):
+            if st.button("Fetch a random live report", width="stretch"):
                 with st.spinner("Fetching one live MAUDE record from openFDA..."):
                     try:
                         live = fetch_live_event()
@@ -622,7 +636,7 @@ def main() -> None:
                             st.session_state.selected_key = live["mdr_report_key"]
                         st.rerun()
         else:
-            st.button("Fetch a random live report", disabled=True, use_container_width=True)
+            st.button("Fetch a random live report", disabled=True, width="stretch")
             st.caption("Live fetch is disabled in demo mode. Set an LLM key to enable it.")
 
         st.divider()
@@ -672,14 +686,14 @@ def main() -> None:
                         label,
                         type="primary",
                         disabled=limit_reached,
-                        use_container_width=True,
+                        width="stretch",
                     )
                 else:
                     run_clicked = st.button(
                         "Run live",
                         type="primary",
                         disabled=True,
-                        use_container_width=True,
+                        width="stretch",
                     )
             with note_col:
                 if live_payload:
