@@ -128,6 +128,22 @@ NEGATION_CUES: tuple[str, ...] = (
     "ruled out ",
 )
 
+CONTRASTIVE_BOUNDARY_RE = re.compile(
+    r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while)\b",
+    re.IGNORECASE,
+)
+
+CLAUSE_BOUNDARY_RE = re.compile(
+    r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while|and)\b",
+    re.IGNORECASE,
+)
+
+DENIAL_AFTER_RE = re.compile(
+    r"^\s*(?:was|were|is|are|has been|have been|had been)\s+(?:not|never)\s+"
+    r"(?:reported|noted|documented|recorded|mentioned)\b",
+    re.IGNORECASE,
+)
+
 STRONG_TRUNCATION_MARKERS: tuple[str, ...] = (
     "no more information",
     "no additional information",
@@ -235,30 +251,52 @@ def _signal_occurrence_is_suppressed(narrative: str, start: int, signal: str) ->
         for match in pattern.finditer(signal_lower):
             found_harm_term = True
             term_start = start + match.start()
-            if _is_negated(narrative, term_start):
+            term_end = start + match.end()
+            if _is_negated(narrative, term_start, term_end):
                 continue
             if _is_burn_in_false_positive(narrative, term_start, term):
                 continue
             return False
     if found_harm_term:
-        return True
-    return _signal_starts_negated(narrative, start, signal_lower)
+        return not _has_contrastive_finding(signal_lower)
+    return _signal_is_negated(narrative, start, start + len(signal_lower))
 
 
-def _signal_starts_negated(narrative: str, start: int, signal: str) -> bool:
+def _has_contrastive_finding(signal: str) -> bool:
+    """True when a contrastive clause in the signal is itself a genuine finding."""
+    clauses = CONTRASTIVE_BOUNDARY_RE.split(signal)
+    if len(clauses) < 2:
+        return False
+    for clause in clauses[1:]:
+        if not clause.strip():
+            continue
+        if not any(cue in clause for cue in NEGATION_CUES):
+            return True
+    return False
+
+
+def _last_clause(window: str) -> str:
+    """Return the current clause, discarding anything before a contrastive boundary."""
+    return CLAUSE_BOUNDARY_RE.split(window)[-1]
+
+
+def _signal_is_negated(narrative: str, start: int, end: int) -> bool:
     """Negation check for grounded signals without a keyword-floor harm term."""
-    if any(signal.startswith(cue) for cue in NEGATION_CUES):
+    clause = _last_clause(narrative[max(0, start - 30) : start]).lower()
+    if any(cue in clause for cue in NEGATION_CUES):
         return True
-    window = narrative[max(0, start - 30) : start]
-    clause = re.split(r"[.;\n]", window)[-1]
-    return any(cue in clause for cue in NEGATION_CUES)
+    return bool(DENIAL_AFTER_RE.match(narrative[end:]))
 
 
-def _is_negated(text: str, start: int) -> bool:
-    """Basic negation handling: look at the current clause before the match."""
+def _is_negated(text: str, start: int, end: int | None = None) -> bool:
+    """Basic negation handling: look at the current clause around the match."""
     window = text[max(0, start - 60) : start].lower()
-    clause = re.split(r"[.;\n]", window)[-1]
-    return any(cue in clause for cue in NEGATION_CUES)
+    clause = _last_clause(window)
+    if any(cue in clause for cue in NEGATION_CUES):
+        return True
+    if end is not None and DENIAL_AFTER_RE.match(text[end:]):
+        return True
+    return False
 
 
 def _is_burn_in_false_positive(text: str, start: int, term: str) -> bool:
@@ -275,7 +313,7 @@ def detect_high_risk_terms(event_type: str, narrative: str) -> list[str]:
     for term in HIGH_RISK_TERMS:
         pattern = re.compile(r"\b" + re.escape(term) + r"\b")
         for match in pattern.finditer(lowered):
-            if _is_negated(lowered, match.start()):
+            if _is_negated(lowered, match.start(), match.end()):
                 continue
             if _is_burn_in_false_positive(lowered, match.start(), term):
                 continue

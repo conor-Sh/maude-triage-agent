@@ -500,6 +500,108 @@ class TestRiskSignals:
         assert ungrounded == ["the battery exploded"]
         assert suppressed == ["not hospitalized"]
 
+    def test_no_pulse_detected_signal_escalates(self):
+        narrative = (
+            "After treatment, no pulse was detected and the patient was pronounced "
+            "deceased despite resuscitation efforts. The device was returned to the "
+            "manufacturer for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="no pulse was detected",
+            recommended_urgency="Routine_Log",
+            risk_signals=["NO PULSE WAS DETECTED"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == ["NO PULSE WAS DETECTED"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert "SAFETY_OVERRIDE_TRIGGERED" in result.flags
+
+    def test_pronounced_deceased_signal_escalates(self):
+        narrative = (
+            "After treatment, no pulse was detected and the patient was pronounced "
+            "deceased despite resuscitation efforts. The device was returned to the "
+            "manufacturer for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the patient was pronounced deceased",
+            recommended_urgency="Routine_Log",
+            risk_signals=["pronounced deceased"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == ["pronounced deceased"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+
+    def test_contrastive_clause_after_denial_escalates(self):
+        narrative = (
+            "The patient had no fever before the event but developed a severe "
+            "infection at the infusion site during use. The device was returned to "
+            "the manufacturer for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="developed a severe infection at the infusion site",
+            recommended_urgency="Routine_Log",
+            risk_signals=["developed a severe infection at the infusion site"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == [
+            "developed a severe infection at the infusion site"
+        ]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+
+    def test_post_negation_reporting_is_suppressed(self):
+        narrative = (
+            "The pump occlusion alarm sounded during use and injury was not reported "
+            "by the patient. The device was returned to the manufacturer for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the pump occlusion alarm sounded during use",
+            recommended_urgency="Routine_Log",
+            risk_signals=["injury"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+        suppressed = next(
+            entry
+            for entry in result.audit_log
+            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
+        )
+        assert "injury" in suppressed["detail"]
+
+    def test_combined_negated_keyword_and_contrastive_harm_escalates(self):
+        narrative = (
+            "The patient was not hospitalized but developed a severe infection at "
+            "the infusion site during use. The device was returned to the "
+            "manufacturer for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="not hospitalized but developed a severe infection at the infusion site",
+            recommended_urgency="Routine_Log",
+            risk_signals=[
+                "not hospitalized but developed a severe infection at the infusion site"
+            ],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == [
+            "not hospitalized but developed a severe infection at the infusion site"
+        ]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+
+    def test_post_negated_high_risk_term_is_respected(self):
+        narrative = "The record notes that hospitalization was not reported for this event."
+        assert "hospitalization" not in detect_high_risk_terms("Malfunction", narrative)
+
     def test_real_broken_arm_case_reaches_urgent(self):
         record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")
         extraction = make_extraction(
