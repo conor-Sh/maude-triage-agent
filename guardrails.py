@@ -240,7 +240,18 @@ def _signal_occurrence_is_suppressed(narrative: str, start: int, signal: str) ->
             if _is_burn_in_false_positive(narrative, term_start, term):
                 continue
             return False
-    return found_harm_term
+    if found_harm_term:
+        return True
+    return _signal_starts_negated(narrative, start, signal_lower)
+
+
+def _signal_starts_negated(narrative: str, start: int, signal: str) -> bool:
+    """Negation check for grounded signals without a keyword-floor harm term."""
+    if any(signal.startswith(cue) for cue in NEGATION_CUES):
+        return True
+    window = narrative[max(0, start - 30) : start]
+    clause = re.split(r"[.;\n]", window)[-1]
+    return any(cue in clause for cue in NEGATION_CUES)
 
 
 def _is_negated(text: str, start: int) -> bool:
@@ -502,9 +513,15 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         final.recommended_urgency = "Urgent_Vigilance_Escalation"
         if "SAFETY_OVERRIDE_TRIGGERED" not in flags:
             flags.append("SAFETY_OVERRIDE_TRIGGERED")
-        if urgency_raised:
+        keyword_raised = bool(safety_terms) and original_urgency != "Urgent_Vigilance_Escalation"
+        if not safety_terms and original_urgency != "Urgent_Vigilance_Escalation":
             urgency_detail = (
                 f"Urgency raised from {original_urgency} to Urgent_Vigilance_Escalation."
+            )
+        elif keyword_raised:
+            urgency_detail = (
+                "The keyword override already raised urgency to "
+                "Urgent_Vigilance_Escalation."
             )
         elif safety_terms:
             urgency_detail = (

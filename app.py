@@ -273,7 +273,7 @@ def render_recall(recall: dict[str, Any] | None, error: str | None) -> None:
 
 def render_similar(similar: list[dict[str, Any]]) -> None:
     st.markdown("#### Similar cached events")
-    st.metric("Looks like N other cached reports", len(similar))
+    st.metric("Similar cached reports", len(similar))
     if similar:
         st.dataframe(
             [

@@ -357,6 +357,37 @@ class TestRiskSignals:
         assert "already raised urgency" not in detail
         assert "keyword override already found the case urgent" in detail
 
+    def test_risk_signal_audit_attributes_raise_to_keyword_layer(self):
+        narrative = (
+            "The patient was hospitalized with diabetic ketoacidosis after the "
+            "insulin pump delivered an incorrect dose. The patient also developed a "
+            "severe infection at the infusion site. The device was returned for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the insulin pump delivered an incorrect dose",
+            recommended_urgency="Routine_Log",
+            risk_signals=["a severe infection at the infusion site"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.safety_terms
+        assert result.grounded_risk_signals == ["a severe infection at the infusion site"]
+        assert result.urgency_raised is True
+        risk_detail = next(
+            entry["detail"]
+            for entry in result.audit_log
+            if entry["outcome"] == "RISK_SIGNAL_OVERRIDE_TRIGGERED"
+        )
+        assert "keyword override already raised urgency" in risk_detail
+        assert "Urgency raised from" not in risk_detail
+        safety_detail = next(
+            entry["detail"]
+            for entry in result.audit_log
+            if entry["outcome"] == "GUARDRAIL_OVERRIDE_TRIGGERED"
+        )
+        assert "Urgency raised from Routine_Log" in safety_detail
+
     def test_ungrounded_risk_signal_flagged_but_not_escalated(self):
         narrative = (
             "The customer reported that the insulin pump reservoir was damaged "
@@ -432,6 +463,30 @@ class TestRiskSignals:
             if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
         )
         assert "burn-in artifacts" in suppressed["detail"]
+
+    def test_negated_non_keyword_risk_signal_is_suppressed_not_escalated(self):
+        narrative = (
+            "The pump occlusion alarm sounded during use. The patient denies pain "
+            "and no injury was reported. The device was returned to the manufacturer "
+            "for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the pump occlusion alarm sounded during use",
+            recommended_urgency="Routine_Log",
+            risk_signals=["injury"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
+        suppressed = next(
+            entry
+            for entry in result.audit_log
+            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
+        )
+        assert "injury" in suppressed["detail"]
 
     def test_verify_risk_signals_splits_grounded_ungrounded_and_suppressed(self):
         narrative = (

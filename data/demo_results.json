@@ -859,7 +859,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEING HOSPITALIZED FOR CARDIAC ISSUES. Urgency raised from Routine_Log to Urgent_Vigilance_Escalation. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEING HOSPITALIZED FOR CARDIAC ISSUES. The keyword override already raised urgency to Urgent_Vigilance_Escalation. The override is additive only."
           },
           {
             "step": "pii_redaction",

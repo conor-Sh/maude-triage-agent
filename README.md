@@ -55,7 +55,7 @@ The first screen leads with the safety story, not the model call:
 - A **live device-recall cross-reference** with honest match confidence and an
   explicit no-match path.
 - A **copy-ready QA handover summary** and an expandable raw JSON / audit log.
-- A **"looks like N other cached reports"** similar-event count.
+- A **"similar cached reports"** similar-event count.
 - An **Analytics tab** aggregating failure mode, owner, urgency, guardrail status,
   and clinical-harm rate. Guardrail status is a mutually exclusive *primary*
   status, so a report carrying several flags is counted once; the tab also shows
@@ -277,7 +277,7 @@ no-match path is explicit: "no matching recall found," not "safe."
 `clustering.py` uses a dependency-free TF-IDF + cosine-similarity implementation
 over device metadata and narrative text. Reports sharing a product code are always
 treated as related; otherwise narrative similarity above a threshold counts. The UI
-shows "looks like N other cached reports" and a small table of the matches.
+shows the count of similar cached reports and a small table of the matches.
 
 This is a demonstration of signal aggregation: real vigilance teams care about
 patterns, not only single reports.
