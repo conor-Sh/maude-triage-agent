@@ -624,6 +624,24 @@ class TestRiskSignals:
         assert result.safety_override_triggered is True
         assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
+    def test_combined_negated_keyword_and_no_pulse_escalates(self):
+        narrative = (
+            "The patient was not hospitalized but had no pulse and was pronounced "
+            "deceased despite resuscitation efforts. The device was returned to the "
+            "manufacturer for engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="not hospitalized but had no pulse",
+            recommended_urgency="Routine_Log",
+            risk_signals=["not hospitalized but had no pulse"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == ["not hospitalized but had no pulse"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert "SAFETY_OVERRIDE_TRIGGERED" in result.flags
+
     def test_post_negated_high_risk_term_is_respected(self):
         narrative = "The record notes that hospitalization was not reported for this event."
         assert "hospitalization" not in detect_high_risk_terms("Malfunction", narrative)
