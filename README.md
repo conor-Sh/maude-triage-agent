@@ -152,6 +152,7 @@ class Extraction(BaseModel):
         "Clinical_Safety",
     ]
     evidence_quote: str          # exact verbatim substring of the narrative
+    risk_signals: list[str]      # verbatim harm/risk substrings; may be empty
     reasoning_trace: str         # two plain-English sentences
 ```
 

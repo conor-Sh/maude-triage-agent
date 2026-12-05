@@ -243,6 +243,7 @@ class Extraction(BaseModel):
         "Clinical_Safety",
     ]
     evidence_quote: str  # exact verbatim substring of the narrative
+    risk_signals: list[str]  # verbatim harm/risk substrings; may be empty
     reasoning_trace: str  # 2 sentences for a non-technical stakeholder
 ```
 
@@ -403,7 +404,7 @@ This keeps the hosted demo deterministic and free to run.
 ├── clustering.py           # similar-event clustering
 ├── evaluate.py             # batch evaluation -> data/eval_results.json
 ├── data/
-│   ├── sample_events.json  # 18 cached real MAUDE records
+│   ├── sample_events.json  # 19 cached real MAUDE records
 │   ├── demo_results.json   # precomputed full pipeline output
 │   ├── hand_labels.json    # hand-labelled harm set
 │   └── eval_results.json   # generated benchmark results
