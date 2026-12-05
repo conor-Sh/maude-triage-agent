@@ -184,17 +184,21 @@ def check_grounding(evidence_quote: str, narrative: str) -> bool:
 
 def verify_risk_signals(
     risk_signals: list[str] | None, narrative: str
-) -> tuple[list[str], list[str]]:
-    """Split model-proposed risk signals into grounded and ungrounded.
+) -> tuple[list[str], list[str], list[str]]:
+    """Split model-proposed risk signals into grounded, ungrounded, and suppressed.
 
     Each proposed signal is checked against the narrative using the same
     case-insensitive, whitespace-normalised verbatim comparison as the evidence
-    quote. Grounded signals are candidates for the additive safety override;
-    ungrounded signals are flagged but must never escalate urgency.
+    quote. A verbatim match is only grounded when it is not negated and not a
+    known burn-in false positive; otherwise it is suppressed. Grounded signals
+    are candidates for the additive safety override; ungrounded and suppressed
+    signals must never escalate urgency.
     """
     grounded: list[str] = []
     ungrounded: list[str] = []
+    suppressed: list[str] = []
     seen: set[str] = set()
+    normalised_narrative = normalize_for_grounding(narrative)
     for signal in risk_signals or []:
         value = (signal or "").strip()
         if not value:
@@ -203,11 +207,40 @@ def verify_risk_signals(
         if normalised in seen:
             continue
         seen.add(normalised)
-        if check_grounding(value, narrative):
+        if not check_grounding(value, narrative):
+            ungrounded.append(value)
+            continue
+        occurrence = normalised_narrative.find(normalised)
+        escalates = False
+        while occurrence != -1:
+            if not _signal_occurrence_is_suppressed(
+                normalised_narrative, occurrence, normalised
+            ):
+                escalates = True
+                break
+            occurrence = normalised_narrative.find(normalised, occurrence + 1)
+        if escalates:
             grounded.append(value)
         else:
-            ungrounded.append(value)
-    return grounded, ungrounded
+            suppressed.append(value)
+    return grounded, ungrounded, suppressed
+
+
+def _signal_occurrence_is_suppressed(narrative: str, start: int, signal: str) -> bool:
+    """True when the matched phrase is negated or a known burn-in false positive."""
+    signal_lower = signal.lower()
+    found_harm_term = False
+    for term in HIGH_RISK_TERMS:
+        pattern = re.compile(r"\b" + re.escape(term) + r"\b")
+        for match in pattern.finditer(signal_lower):
+            found_harm_term = True
+            term_start = start + match.start()
+            if _is_negated(narrative, term_start):
+                continue
+            if _is_burn_in_false_positive(narrative, term_start, term):
+                continue
+            return False
+    return found_harm_term
 
 
 def _is_negated(text: str, start: int) -> bool:
@@ -425,7 +458,11 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
     # narrative. Only verbatim-grounded signals may escalate; ungrounded ones are
     # flagged separately and never raise urgency.
     risk_signals = list(extraction.risk_signals or [])
-    grounded_risk_signals, ungrounded_risk_signals = verify_risk_signals(risk_signals, narrative)
+    (
+        grounded_risk_signals,
+        ungrounded_risk_signals,
+        suppressed_risk_signals,
+    ) = verify_risk_signals(risk_signals, narrative)
 
     safety_override = bool(safety_terms) or bool(grounded_risk_signals)
     urgency_raised = safety_override and original_urgency != "Urgent_Vigilance_Escalation"
@@ -510,6 +547,20 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
                     "The model proposed risk signals that could not be verified verbatim "
                     "against the narrative and were therefore NOT escalated: "
                     + "; ".join(ungrounded_risk_signals)
+                ),
+            }
+        )
+
+    # 3d. Negated or burn-in signals are suppressed, audited, and never escalate
+    if suppressed_risk_signals:
+        audit.append(
+            {
+                "step": "risk_signal_suppression",
+                "outcome": "SUPPRESSED_RISK_SIGNAL",
+                "detail": (
+                    "The model proposed risk signals that appeared verbatim but were "
+                    "negated or burn-in false positives, so they were NOT escalated: "
+                    + "; ".join(suppressed_risk_signals)
                 ),
             }
         )

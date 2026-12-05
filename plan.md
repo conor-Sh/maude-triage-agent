@@ -513,13 +513,15 @@ override has a second, model-assisted layer that stays fully auditable:
   `risk_signals: list[str]`: zero or more EXACT verbatim substrings copied from
   the narrative that each indicate potential patient harm or a serious safety
   risk. `guardrails.py` verifies every entry against the narrative with the same
-  case-insensitive, whitespace-normalised comparison used for `evidence_quote`.
-- **Additive only.** Any verbatim-grounded signal sets urgency to
-  `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
-  signals in the audit log. It can never lower urgency.
+  case-insensitive, whitespace-normalised comparison used for `evidence_quote`,
+  then applies the same negation and `burn-in` filters as the keyword floor.
+- **Additive only.** Any verbatim-grounded, non-negated, non-burn-in signal sets
+  urgency to `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and
+  records the signals in the audit log. It can never lower urgency.
 - **Ungrounded signals are flagged, not trusted.** A proposed signal that is not
   found verbatim is flagged `UNGROUNDED_RISK_SIGNAL` and logged, but must not
-  escalate.
+  escalate. Negated and burn-in signals are logged as `SUPPRESSED_RISK_SIGNAL`
+  and must not escalate either.
 - **Deterministic keyword floor remains.** `HIGH_RISK_TERMS` is expanded with
   phrases such as "sent to hospital", "taken to the emergency room", "hospital
   visit", "fracture", "broken arm/leg/wrist/hip", "surgery", "intensive care",

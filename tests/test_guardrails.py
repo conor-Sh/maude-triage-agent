@@ -382,13 +382,68 @@ class TestRiskSignals:
             entry["outcome"] == "UNGROUNDED_RISK_SIGNAL" for entry in result.audit_log
         )
 
-    def test_verify_risk_signals_splits_grounded_and_ungrounded(self):
-        narrative = "The patient was hospitalized for two days after the event."
-        grounded, ungrounded = verify_risk_signals(
-            ["was hospitalized", "the device caught fire"], narrative
+    def test_negated_risk_signal_is_suppressed_not_escalated(self):
+        narrative = (
+            "The customer reported that the insulin pump reservoir was damaged during "
+            "insertion. The patient was not hospitalized and no injury was reported. "
+            "The reservoir was replaced and the pump continued to deliver insulin "
+            "normally. The device was returned to the manufacturer for engineering "
+            "analysis and the investigation is ongoing."
         )
-        assert grounded == ["was hospitalized"]
-        assert ungrounded == ["the device caught fire"]
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the insulin pump reservoir was damaged during insertion",
+            recommended_urgency="Routine_Log",
+            risk_signals=["hospitalized"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
+        suppressed = next(
+            entry
+            for entry in result.audit_log
+            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
+        )
+        assert "hospitalized" in suppressed["detail"]
+
+    def test_burn_in_risk_signal_is_suppressed_not_escalated(self):
+        narrative = (
+            "The customer reported that the display showed burn-in artifacts after "
+            "extended use of the insulin pump. The device was returned to the "
+            "manufacturer for engineering analysis and the investigation is ongoing "
+            "with the pump performing normally after a restart."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the display showed burn-in artifacts after extended use",
+            recommended_urgency="Routine_Log",
+            risk_signals=["burn-in artifacts"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "Routine_Log"
+        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
+        suppressed = next(
+            entry
+            for entry in result.audit_log
+            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
+        )
+        assert "burn-in artifacts" in suppressed["detail"]
+
+    def test_verify_risk_signals_splits_grounded_ungrounded_and_suppressed(self):
+        narrative = (
+            "The patient was not hospitalized after the event, but the device "
+            "caught fire in the clinic."
+        )
+        grounded, ungrounded, suppressed = verify_risk_signals(
+            ["caught fire", "the battery exploded", "not hospitalized"], narrative
+        )
+        assert grounded == ["caught fire"]
+        assert ungrounded == ["the battery exploded"]
+        assert suppressed == ["not hospitalized"]
 
     def test_real_broken_arm_case_reaches_urgent(self):
         record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")

@@ -201,11 +201,14 @@ deterministic check always *decides*:
   failure with harm, and similar). The model is told not to paraphrase.
 - **Deterministic verification decides.** Every proposed signal is checked against
   the narrative with the same case-insensitive, whitespace-normalised comparison
-  used for `evidence_quote`. Only verbatim-grounded signals may escalate.
+  used for `evidence_quote`, then run through the same negation and `burn-in`
+  filters as the keyword floor. Only verbatim-grounded, non-negated, non-burn-in
+  signals may escalate.
 - **The override is additive only.** A grounded signal raises urgency to
   `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
   signals in the audit log. It can never lower urgency. Ungrounded signals do not
-  escalate; they are flagged `UNGROUNDED_RISK_SIGNAL` and logged.
+  escalate; they are flagged `UNGROUNDED_RISK_SIGNAL` and logged. Negated and
+  burn-in signals are logged as `SUPPRESSED_RISK_SIGNAL` and never escalate.
 - **A keyword floor runs in parallel.** Independently of the model, the guardrail
   scans `event_type` and the raw text for high-risk terms: hospitalized/
   hospitalised, hospitalisation, sent/taken to hospital, hospital visit, emergency
