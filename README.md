@@ -57,7 +57,9 @@ The first screen leads with the safety story, not the model call:
 - A **copy-ready QA handover summary** and an expandable raw JSON / audit log.
 - A **"looks like N other cached reports"** similar-event count.
 - An **Analytics tab** aggregating failure mode, owner, urgency, guardrail status,
-  and clinical-harm rate.
+  and clinical-harm rate. Guardrail status is a mutually exclusive *primary*
+  status, so a report carrying several flags is counted once; the tab also shows
+  the count of *any* safety-override flag, which can be higher.
 - An **Evaluation tab** that renders generated benchmark metrics, never hand-typed
   ones.
 - A **session cap of 15 live LLM runs** to protect demo API credits.
@@ -307,7 +309,11 @@ Latest generated run (19 cached reports, Gemini):
 The override fires whenever high-risk terms are present, even if the model already
 rated the case urgent; in that case the audit log records that urgency was already
 at the maximum and was not changed. The "urgency actually raised" metric counts the
-subset where the override changed the recommendation.
+subset where the override changed the recommendation. "Safety overrides (net
+fired)" counts every report carrying the override flag, including reports that also
+carry an abstention or hallucination flag; the Analytics tab's "Safety override
+(primary status)" card applies the mutually exclusive precedence and can therefore
+be lower.
 
 Cost is an estimate using configurable per-million-token rates, not a provider
 invoice. The evaluation also records an urgency-vs-`event_type` confusion table and

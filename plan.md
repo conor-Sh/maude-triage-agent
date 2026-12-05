@@ -74,7 +74,8 @@ follow.
 - A small evaluation harness with metrics.
 - Similar-event clustering (stretch, but included).
 - An Analytics tab aggregating failure mode, owner, urgency, guardrail status,
-  and clinical-harm rate.
+  and clinical-harm rate. Guardrail status is a mutually exclusive primary
+  status; the tab separately shows the count of any safety-override flag.
 - A no-key demo mode backed by committed `data/demo_results.json`, plus an
   optional live mode.
 - Hosting preparation for Streamlit Community Cloud.
@@ -359,7 +360,10 @@ not require an API key.
      - QA handover summary plus expandable raw JSON / audit log.
 5. **Analytics tab:** aggregates all loaded reports by failure mode, root
    cause, owner, urgency, guardrail status, clinical-harm rate, and an
-   urgency × owner crosstab. It works in both demo and live mode.
+   urgency × owner crosstab. Guardrail status uses a mutually exclusive primary
+   status (a report with several flags is counted once), and a separate stat
+   counts any report carrying a safety-override flag. It works in both demo and
+   live mode.
 6. **Evaluation tab:** benchmark table and metrics from `eval_results.json`.
 7. **Session rate limiting:** cap live LLM calls per session (e.g. `max_runs =
    15` in `st.session_state`) to protect API credits during demos.
@@ -430,7 +434,9 @@ This keeps the hosted demo deterministic and free to run.
 - `evaluate.py` produces `eval_results.json`, and the Evaluation tab shows its
   metrics.
 - The Analytics tab aggregates demo and live runs by failure mode, owner,
-  urgency, guardrail status, and clinical-harm rate.
+  urgency, guardrail status, and clinical-harm rate, with guardrail status
+  counted as a mutually exclusive primary status plus a separate any-flag
+  safety-override count.
 - `data/demo_results.json` is committed and regenerable with
   `build_demo_results.py`.
 - `.streamlit/config.toml` is committed, secrets are ignored, and the README

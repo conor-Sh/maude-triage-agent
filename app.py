@@ -381,8 +381,15 @@ def render_analytics(demo_payloads: dict[str, Any], live_results: dict[str, Any]
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Processed reports", total)
     col2.metric("Clinical-harm rate", f"{summary['clinical_harm_rate']:.0%}")
-    col3.metric("Safety overrides", guardrail_counts.get("safety_override", 0))
+    col3.metric("Safety override (primary status)", guardrail_counts.get("safety_override", 0))
     col4.metric("Abstentions", guardrail_counts.get("abstention", 0))
+    flag_col, _ = st.columns([1, 3])
+    flag_col.metric("Any safety override flag", summary["any_safety_override_flag_count"])
+    st.caption(
+        "Guardrail status is a mutually exclusive primary status, so a report can carry multiple "
+        "flags but is counted once. The Evaluation tab's safety-override catch count counts any "
+        "report with the override flag and may therefore be higher."
+    )
 
     st.markdown("### Failure modes")
     st.caption(

@@ -76,6 +76,10 @@ def summarise_rows(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         status = row.get("guardrail_status") or "passed"
         guardrail_counts[status] = guardrail_counts.get(status, 0) + 1
 
+    any_safety_override_flag_count = sum(
+        1 for row in row_list if "SAFETY_OVERRIDE_TRIGGERED" in (row.get("flags") or [])
+    )
+
     harm_count = sum(1 for row in row_list if row.get("clinical_harm_detected"))
     harm_rate = harm_count / total if total else 0.0
 
@@ -100,6 +104,7 @@ def summarise_rows(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "owner_counts": owner_counts,
         "urgency_counts": urgency_counts,
         "guardrail_status_counts": guardrail_counts,
+        "any_safety_override_flag_count": any_safety_override_flag_count,
         "clinical_harm_count": harm_count,
         "clinical_harm_rate": round(harm_rate, 4),
         "urgency_owner_crosstab": crosstab,

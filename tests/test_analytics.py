@@ -121,3 +121,22 @@ class TestSummary:
             "abstention": 0,
             "hallucination_warning": 0,
         }
+
+    def test_any_safety_override_flag_counts_beyond_primary_status(self):
+        rows = [
+            row(report_key="R1", guardrail_status="passed", flags=[]),
+            row(
+                report_key="R2",
+                guardrail_status="abstention",
+                flags=["INSUFFICIENT_DATA_ABSTENTION", "SAFETY_OVERRIDE_TRIGGERED"],
+            ),
+            row(
+                report_key="R3",
+                guardrail_status="safety_override",
+                flags=["SAFETY_OVERRIDE_TRIGGERED"],
+            ),
+        ]
+        summary = summarise_rows(rows)
+        assert summary["guardrail_status_counts"]["abstention"] == 1
+        assert summary["guardrail_status_counts"]["safety_override"] == 1
+        assert summary["any_safety_override_flag_count"] == 2
