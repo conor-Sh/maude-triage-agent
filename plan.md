@@ -352,8 +352,9 @@ not require an API key.
    - Left: raw metadata (`event_type`, `brand_name`, `product_code`) and the
      unedited narrative.
    - Right:
-     - Guardrail banner: green `PASSED`, amber `SAFETY OVERRIDE TRIGGERED` /
-       `INSUFFICIENT DATA ABSTENTION`, red `HALLUCINATION_WARNING`.
+     - Guardrail banner: green `PASSED`, amber warning with
+       `SAFETY_OVERRIDE_TRIGGERED` / `INSUFFICIENT_DATA_ABSTENTION` flags, red
+       `HALLUCINATION_WARNING`.
      - Structured triage card: failure mode, root cause, clinical harm,
        routing, highlighted verbatim evidence quote.
      - Live recall result with match confidence.

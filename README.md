@@ -47,8 +47,9 @@ qualified QA specialist. The specialist always makes the final call.
 
 The first screen leads with the safety story, not the model call:
 
-- A **guardrail banner** showing `PASSED`, `SAFETY OVERRIDE TRIGGERED`, or
-  `INSUFFICIENT DATA ABSTENTION`.
+- A **guardrail banner** showing `PASSED`, a safety-guardrail warning, or a
+  hallucination error, with the specific `SAFETY_OVERRIDE_TRIGGERED`,
+  `INSUFFICIENT_DATA_ABSTENTION`, or `HALLUCINATION_WARNING` flags listed below it.
 - A **verbatim evidence quote** highlighted in the source narrative.
 - A **structured triage card** with urgency, root cause, clinical harm, routing,
   and a reasoning trace.
@@ -316,10 +317,11 @@ Latest generated run (19 cached reports, Gemini):
 | Average latency | ~2.2 s |
 | Estimated token cost | ~$0.0045 |
 
-The override fires whenever high-risk terms are present, even if the model already
-rated the case urgent; in that case the audit log records that urgency was already
-at the maximum and was not changed. The "urgency actually raised" metric counts the
-subset where the override changed the recommendation. "Safety overrides (net
+The override fires when the keyword floor matches high-risk terms or a
+verbatim-grounded model risk signal is present, even if the model already rated the
+case urgent; in that case the audit log records that urgency was already at the
+maximum and was not changed. The "urgency actually raised" metric counts the subset
+where the override changed the recommendation. "Safety overrides (net
 fired)" counts every report carrying the override flag, including reports that also
 carry an abstention or hallucination flag; the Analytics tab's "Safety override
 (primary status)" card applies the mutually exclusive precedence and can therefore
