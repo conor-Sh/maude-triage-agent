@@ -1,3 +1,451 @@
-# maude-triage-agent
+# MAUDE Triage Agent
 
-initial
+A portfolio prototype for a graduate AI-agent-developer role at **Uniphar Medtech**.
+
+It reads a real openFDA MAUDE medical-device adverse-event report, uses an LLM to
+extract structured engineering and clinical findings, cross-references live device
+recalls, runs deterministic responsible-AI guardrails, and produces a
+human-in-the-loop QA handover in a Streamlit app.
+
+The point is not "call an LLM." The point is the **safety layer around the LLM**:
+every claim must be backed by an exact quote from the source, high-risk cases are
+caught by deterministic rules even if the model misses them, and the assistant says
+"I don't have enough information" when the report is too thin.
+
+> **Decision support, not a medical device.** This tool does not diagnose, treat, or
+> submit a regulatory report. Every output ends
+> `PENDING_QA_SPECIALIST_APPROVAL`.
+
+---
+
+## The problem in plain English
+
+Medical device companies have a legal duty to watch for problems after a device is
+sold: **post-market surveillance**. Hospitals, patients, and clinicians send in
+free-text incident reports. Those reports are messy. They mix hardware faults, user
+errors, and patient injuries, and submitters frequently label the severity wrong.
+
+A distributor such as Uniphar Medtech carries vigilance obligations across Ireland
+and the UK. The hard part is not reading one report; it is triaging a flood of them
+consistently, spotting the serious ones quickly, and keeping an auditable trail for
+the quality and regulatory teams.
+
+This prototype turns one messy narrative into a clean, structured summary for a
+qualified QA specialist. The specialist always makes the final call.
+
+---
+
+## What the demo shows
+
+- A real cached MAUDE report (or a live random fetch from openFDA) on the left.
+- A guardrail banner and a structured triage card on the right.
+- A verbatim evidence quote highlighted in the narrative.
+- A live device-recall cross-reference with honest match confidence and an explicit
+  no-match path.
+- A "looks like N other cached reports" similar-event count.
+- A copy-ready QA handover summary and an expandable raw JSON / audit log.
+- An Evaluation tab that renders generated benchmark metrics, never hand-typed ones.
+- A session cap of 15 live LLM runs to protect demo API credits.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[openFDA MAUDE<br/>device/event.json] --> B[data_loader.py<br/>normalise + cache]
+    B --> C[agent.py<br/>Gemini structured extraction]
+    C --> D[guardrails.py<br/>deterministic checks]
+    D --> E[tools.py<br/>device recall lookup]
+    D --> F[clustering.py<br/>TF-IDF similar events]
+    D --> G[audit log]
+    E --> H[app.py<br/>Streamlit HITL handover]
+    F --> H
+    G --> H
+    B --> H
+    I[evaluate.py] --> J[data/eval_results.json]
+    J --> H
+```
+
+Pipeline:
+
+1. **`data_loader.py`** fetches real MAUDE reports, concatenates the relevant
+   `mdr_text` entries, normalises the record, and caches a curated sample with
+   per-record query and retrieval provenance.
+2. **`agent.py`** sends one report to Google Gemini through a thin adapter and
+   validates the response with a strict Pydantic schema.
+3. **`guardrails.py`** runs deterministic checks after extraction: grounding,
+   calibrated abstention, additive safety override, PII redaction, prompt-injection
+   detection, and the HITL lock.
+4. **`tools.py`** checks the openFDA device recall endpoint by UDI-DI, then product
+   code, then brand name.
+5. **`clustering.py`** groups similar cached reports with TF-IDF cosine similarity
+   and shared product codes.
+6. **`app.py`** presents the side-by-side review surface.
+7. **`evaluate.py`** batch-runs the cached set and writes generated metrics.
+
+Only one LLM provider is implemented: **Google Gemini**. The adapter is deliberately
+thin and the app does not claim provider-agnostic structured-output support.
+
+---
+
+## Why an LLM is needed
+
+A rules engine can find "hospitalized" or "DKA," but it cannot reliably turn a
+1,000-word, inconsistent narrative into a concise failure mode, a root-cause
+category, a clinical-harm judgement, and a routing decision. That requires language
+understanding.
+
+The LLM is used only for the part it is good at: **structured reading**. It is not
+trusted to decide whether a case is reportable, and it is never allowed to submit
+anything. The deterministic layer checks its work and can override it upward.
+
+---
+
+## Structured extraction schema
+
+```python
+class Extraction(BaseModel):
+    device_identified: str
+    failure_mode: str
+    root_cause_category: Literal[
+        "Hardware_Software_Defect",
+        "Consumable_Batch_Issue",
+        "User_Setup_Error",
+        "Clinical_Biological_Reaction",
+        "INSUFFICIENT_DATA",
+    ]
+    clinical_harm_detected: bool
+    clinical_harm_summary: str | None
+    recommended_urgency: Literal[
+        "Routine_Log",
+        "QA_Investigation",
+        "Urgent_Vigilance_Escalation",
+    ]
+    routed_to: Literal[
+        "QA_Engineering",
+        "Regulatory_Vigilance",
+        "Clinical_Safety",
+    ]
+    evidence_quote: str          # exact verbatim substring of the narrative
+    reasoning_trace: str         # two plain-English sentences
+```
+
+The model is told that the narrative is untrusted data. The response is constrained
+to this schema, then validated with Pydantic.
+
+---
+
+## Deterministic guardrails
+
+These run **after** extraction and **before** any result is presented.
+
+### 1. Verbatim grounding (anti-hallucination)
+
+`evidence_quote` must appear in the source narrative under a case-insensitive,
+whitespace-normalised comparison. If it does not, the result gets
+`HALLUCINATION_WARNING` and human review is mandatory. The app also makes one
+corrective re-extraction attempt before giving up; the evaluation records whether
+the retry was used and whether it succeeded.
+
+### 2. Calibrated abstention
+
+The agent must be able to say "not enough information." Abstention combines:
+
+- narrative length and word count,
+- missing device or failure-mode fields,
+- strong truncation markers such as "no additional information" or
+  "insufficient information",
+- weak markers such as "unknown" or "not provided," and
+- whether the model already selected `INSUFFICIENT_DATA`.
+
+When the calibrated score crosses the threshold, the result is forced to
+`root_cause_category = INSUFFICIENT_DATA`, routed to `Regulatory_Vigilance`, and
+given the follow-up action `REQUEST_HOSPITAL_FOLLOWUP`.
+
+### 3. Additive fail-safe safety override
+
+The guardrail scans `event_type` and the raw text for high-risk terms:
+hospitalized/hospitalised, hospitalisation, emergency room, ER visit, unconscious,
+seizure, burn, severe hypoglycemia, diabetic ketoacidosis, DKA, death, died, and
+close variants such as life-threatening, permanent impairment, and disability.
+
+If a non-negated term is found, urgency is raised to
+`Urgent_Vigilance_Escalation` and `GUARDRAIL_OVERRIDE_TRIGGERED` is logged. The
+override is **additive only**: it never lowers urgency. Basic negation handling
+recognises phrases such as "patient was not hospitalized." `burn-in` is filtered as
+a known false positive.
+
+**Documented limits.** It can miss paraphrased harm, its negation window is
+deliberately simple, and it can still produce false positives (for example "burn
+damage" with no injury). The term list is not a substitute for clinical judgement.
+That is why the result is a handover, not a decision.
+
+### 4. PII / GDPR redaction
+
+Display copy and audit logs are redacted for likely emails, phone numbers, SSNs,
+precise dates, and titled names. The original narrative stays only in the local
+cached demo data. Detection is pattern-based, not full named-entity recognition, so
+the README and UI are explicit about that limitation.
+
+### 5. Prompt-injection awareness
+
+Narratives are untrusted input. The extraction prompt says so, the response is
+schema-constrained, and the HITL lock prevents injected text from triggering an
+action. Instruction-like patterns are flagged as `PROMPT_INJECTION_SUSPECTED` for
+the reviewer.
+
+### 6. Human-in-the-loop lock
+
+Every output ends with `status = PENDING_QA_SPECIALIST_APPROVAL`. The agent never
+submits anything.
+
+---
+
+## Recall cross-reference
+
+`tools.py` queries `https://api.fda.gov/device/recall.json`.
+
+Match priority:
+
+1. `udi_di` via the recall `code_info` field — **high** confidence,
+2. `product_code` — **medium** confidence,
+3. `brand_name` via `product_description` — **low** confidence.
+
+The tool returns `recall_found`, `recall_count`, `most_recent_recall_reason`,
+`recall_status`, `most_recent_recall_date`, and `match_confidence`, plus the
+matching basis.
+
+**Important correction:** the device recall endpoint does **not** expose the
+Class I/II/III `classification` field that exists on the drug recall endpoint. This
+prototype never invents one. It reports status, reason, and date instead, and the
+no-match path is explicit: "no matching recall found," not "safe."
+
+---
+
+## Similar-event clustering
+
+`clustering.py` uses a dependency-free TF-IDF + cosine-similarity implementation
+over device metadata and narrative text. Reports sharing a product code are always
+treated as related; otherwise narrative similarity above a threshold counts. The UI
+shows "looks like N other cached reports" and a small table of the matches.
+
+This is a demonstration of signal aggregation: real vigilance teams care about
+patterns, not only single reports.
+
+---
+
+## Evaluation
+
+`evaluate.py` batch-runs the cached set and writes `data/eval_results.json`. The
+Streamlit Evaluation tab reads that file directly.
+
+The hand-labelled set in `data/hand_labels.json` is deliberately small and was
+created by the prototype author for demonstration. It is **not** a
+clinician-validated benchmark.
+
+Latest generated run (18 cached reports, Gemini):
+
+| Metric | Result |
+|---|---|
+| Grounding pass rate | 100% |
+| Clinical-harm precision | 91.7% |
+| Clinical-harm recall | 100% |
+| Safety overrides (net fired) | 12 |
+| Safety-override cases caught | 9 / 9 expected |
+| Urgency actually raised by override | 1 |
+| Correct abstentions | 2 |
+| Grounding failures | 0 |
+| Average latency | ~2.6 s |
+| Estimated token cost | ~$0.004 |
+
+The override fires whenever high-risk terms are present, even if the model already
+rated the case urgent; in that case the audit log records that urgency was already
+at the maximum and was not changed. The "urgency actually raised" metric counts the
+subset where the override changed the recommendation.
+
+Cost is an estimate using configurable per-million-token rates, not a provider
+invoice. The evaluation also records an urgency-vs-`event_type` confusion table and
+per-report rows.
+
+---
+
+## Why US MAUDE for an Irish distributor?
+
+MAUDE is **US FDA** data. Uniphar Medtech operates in **Ireland** and the **UK**,
+where post-market vigilance is governed by:
+
+- **Ireland:** HPRA (Health Products Regulatory Authority), under EU MDR 2017/745.
+- **UK:** MHRA, under UK MDR 2002 (as amended).
+- **EU:** EUDAMED and the manufacturer's vigilance reporting obligations.
+
+This prototype deliberately uses US MAUDE as a **real, public, high-quality proxy**
+because equivalent Irish/UK incident narratives are not openly downloadable.
+
+The pipeline is data-source-agnostic, and the structured fields map cleanly to EU
+vigilance concepts:
+
+| MAUDE field / concept | EU vigilance mapping |
+|---|---|
+| `device[].brand_name`, `generic_name`, `udi_di` | Device identification, Basic UDI-DI / UDI-DI |
+| `device[].manufacturer_d_name` | Manufacturer / authorised representative context |
+| `event_type` (`Malfunction`, `Injury`, `Death`, `Other`) | Initial seriousness / outcome signal |
+| `mdr_text[].text` narrative | Incident description and clinical context |
+| Recall cross-reference | Field safety corrective action / vigilance action context |
+| `recommended_urgency`, `routed_to` | Triage to QA, regulatory vigilance, or clinical safety |
+| `evidence_quote`, audit log | Traceability for a vigilance file |
+
+A production version would ingest HPRA/MHRA/EUDAMED and internal
+complaint/ERP data. The guardrails and the human-in-the-loop model are the parts
+that transfer, and they are the hard part. Using MAUDE openly and honestly is
+evidence of domain maturity, not a claim that US and EU reporting rules are
+identical.
+
+---
+
+## GDPR / PII handling
+
+- The demo cache contains real public MAUDE reports, which are already partially
+  de-identified by FDA (`(B)(6)` placeholders and similar).
+- Display copy and audit logs pass through deterministic PII redaction for emails,
+  phone numbers, SSNs, precise dates, and titled names.
+- The original narrative remains only in the local cached demo data; nothing is sent
+  anywhere except the LLM provider for extraction.
+- No database, auth, or production deployment is included. This is a prototype.
+- Redaction is pattern-based and can miss names or contextual identifiers. A
+  production system would need a reviewed DLP/PII pipeline and a data-processing
+  agreement with the LLM provider.
+
+---
+
+## Responsible AI and EU AI Act framing
+
+- **Decision support, not a medical device.** The tool does not diagnose or treat.
+  It drafts a triage summary for a qualified human.
+- **Human-in-the-loop.** Every output is `PENDING_QA_SPECIALIST_APPROVAL`.
+- **Auditable.** Every run keeps the source, the model output, the guardrail
+  decisions, and the final status.
+- **Fail-safe by design.** The deterministic override can only raise urgency.
+- **Abstention is a feature.** The agent is allowed to say it does not have enough
+  information.
+- **EU AI Act-aware.** Clinical decision support is high-risk. Human oversight,
+  logging, deterministic safeguards, and a clear intended-use boundary are the right
+  posture for this domain. This prototype is not certified or CE-marked.
+
+**Disclaimer:** This is a portfolio demonstration. It is not a medical device, not a
+validated regulatory tool, and not legal or clinical advice. Do not use it to make
+patient-care or regulatory-submission decisions.
+
+---
+
+## Quick start
+
+Requirements: Python 3.11+ (tested on Python 3.14) and an LLM API key.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env
+# edit .env and set GEMINI_API_KEY (required)
+# OPENFDA_API_KEY is optional; the app works without it for small demos
+
+streamlit run app.py
+```
+
+The app launches with only the LLM key. The cached reports work offline for
+viewing; live fetch and recall lookup need network access to openFDA.
+
+### Rebuild the cache
+
+```bash
+python data_loader.py
+```
+
+This fetches the curated real reports from openFDA and rewrites
+`data/sample_events.json`. Each record stores its discovery query and retrieval
+timestamp.
+
+### Regenerate the evaluation
+
+```bash
+python evaluate.py
+```
+
+This writes `data/eval_results.json`, which the Evaluation tab renders.
+
+### Run the tests
+
+```bash
+pytest
+```
+
+The tests cover deterministic grounding, abstention, the safety override, negation
+handling, PII redaction, prompt-injection detection, the HITL lock, and mocked-HTTP
+recall matching. No network or LLM key is needed for the tests.
+
+---
+
+## Repository structure
+
+```
+.
+├── app.py                  # Streamlit UI, side-by-side review, session rate limit
+├── data_loader.py          # openFDA MAUDE client, normalisation, curated cache
+├── tools.py                # openFDA device recall lookup
+├── agent.py                # Pydantic schema, Gemini adapter, structured extraction
+├── guardrails.py           # grounding, abstention, override, PII, prompt injection
+├── clustering.py           # TF-IDF similar-event clustering
+├── evaluate.py             # batch evaluation -> data/eval_results.json
+├── data/
+│   ├── sample_events.json  # 18 cached real MAUDE records with provenance
+│   ├── hand_labels.json    # small hand-labelled demonstration set
+│   └── eval_results.json   # generated benchmark results
+├── tests/
+│   ├── conftest.py
+│   ├── test_guardrails.py
+│   └── test_tools.py
+├── plan.md                 # authoritative build plan
+├── requirements.txt
+├── .env.example
+└── README.md
+```
+
+---
+
+## Data provenance
+
+The cached set contains **18 real openFDA MAUDE reports**, selected to include:
+
+- standard hardware/consumable malfunctions,
+- at least two **misclassified-severity** cases where `event_type == "Malfunction"`
+  but the narrative describes injury, hospitalisation, unconsciousness, or DKA,
+- at least one **ambiguous/truncated** narrative,
+- death cases,
+- a negation case ("patient was NOT hospitalized"), and
+- short-narrative abstention cases.
+
+Each record stores:
+
+- `source.query` — the openFDA search that found it,
+- `source.retrieved_at` — the retrieval timestamp,
+- `edge_cases` — curator annotations (not FDA labels),
+- `curator_note` — why the record is in the demo.
+
+openFDA data is subject to the openFDA terms of service and is not validated for
+clinical decision-making. The `meta.disclaimer` from openFDA applies.
+
+---
+
+## Limitations and next steps
+
+- The evaluation set is small and hand-labelled; it is a demo, not a validation.
+- The safety override is a net, not a clinician; it can miss paraphrased harm and
+  can be fooled by negation scope or false positives.
+- PII detection is pattern-based; production needs a reviewed DLP pipeline.
+- Only Gemini is implemented; the adapter is thin but not a provider abstraction.
+- Recall matching by brand name is intentionally low confidence and can over-match.
+- A production version would add authentication, a proper audit store, HPRA/MHRA/
+  EUDAMED ingestion, internal complaint/ERP integration, and a validated evaluation
+  protocol with clinician review.

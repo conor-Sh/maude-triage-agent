@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "note": "Small hand-labelled demonstration set. Labels were assigned by the prototype author from the cached narrative and the submitter event_type, not by a clinician or regulator. This is not a validated benchmark.",
+    "labelled_at": "2026-12-04",
+    "positive_definition": "clinical_harm_detected is true when the narrative reports patient injury, a worsening condition, emergency care, hospitalisation, or death."
+  },
+  "labels": {
+    "10000600": {"clinical_harm_detected": false, "note": "Transmitter stopped issuing readings; no patient harm reported."},
+    "10000114": {"clinical_harm_detected": false, "note": "Damaged reservoir; explicit no-harm statement."},
+    "10000556": {"clinical_harm_detected": false, "note": "Unresponsive keypad; no patient harm reported."},
+    "10000077": {"clinical_harm_detected": false, "note": "Cracked pump housing; no patient harm reported."},
+    "10044076": {"clinical_harm_detected": false, "note": "Sealant did not deploy properly; patient was not hospitalised and no injury was reported."},
+    "10001384": {"clinical_harm_detected": false, "note": "Fluid leak; treatment cancelled, no injury reported."},
+    "10001395": {"clinical_harm_detected": true, "note": "Patient taken back for instability; reoperation implied."},
+    "10009905": {"clinical_harm_detected": false, "note": "False-negative assay result; laboratory quality issue, no direct patient harm stated."},
+    "10021422": {"clinical_harm_detected": true, "note": "Hospitalised after inappropriate ICD shock."},
+    "10042294": {"clinical_harm_detected": true, "note": "Hospitalised with diabetic ketoacidosis."},
+    "10008222": {"clinical_harm_detected": true, "note": "Found unconscious and taken to the emergency room."},
+    "10013215": {"clinical_harm_detected": true, "note": "Hospitalised with diabetic ketoacidosis and high glucose."},
+    "10007263": {"clinical_harm_detected": true, "note": "Hospitalised; attribution to the device is ambiguous, but hospitalisation is reported."},
+    "10018501": {"clinical_harm_detected": true, "note": "Patient currently hospitalised; operation time extended."},
+    "10027477": {"clinical_harm_detected": true, "note": "Hospitalised with ketoacidosis, despite a contradictory no-harm statement."},
+    "1000021": {"clinical_harm_detected": true, "note": "Burns and subsequent death reported."},
+    "10000881": {"clinical_harm_detected": true, "note": "Fatal PEG-tube complication."},
+    "1003472": {"clinical_harm_detected": true, "note": "Hospitalised for several hours after a glucose-meter discrepancy."}
+  }
+}
