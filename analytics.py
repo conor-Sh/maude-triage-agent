@@ -44,14 +44,17 @@ def _shorten(text: str | None, limit: int = 64) -> str:
 def payload_to_row(payload: dict[str, Any]) -> dict[str, Any]:
     """Normalise one pipeline payload into a flat analytics row."""
     guardrail = payload["guardrails"]
+    display = guardrail.display_extraction
     extraction = guardrail.final_extraction
     return {
         "report_key": payload.get("report_key"),
-        "root_cause_category": extraction.root_cause_category,
-        "failure_mode": _shorten(extraction.failure_mode),
-        "routed_to": extraction.routed_to,
+        "root_cause_category": display.get("root_cause_category", extraction.root_cause_category),
+        "failure_mode": _shorten(display.get("failure_mode", extraction.failure_mode)),
+        "routed_to": display.get("routed_to", extraction.routed_to),
         "recommended_urgency": guardrail.final_urgency,
-        "clinical_harm_detected": bool(extraction.clinical_harm_detected),
+        "clinical_harm_detected": bool(
+            display.get("clinical_harm_detected", extraction.clinical_harm_detected)
+        ),
         "guardrail_status": guardrail_status(guardrail.flags),
         "flags": list(guardrail.flags),
     }

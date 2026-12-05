@@ -135,6 +135,14 @@ class TestSafetyOverride:
         terms = detect_high_risk_terms("Malfunction", "The screen showed burn-in artifacts.")
         assert "burn" not in terms
 
+    def test_real_burn_followed_by_in_is_still_detected(self):
+        terms = detect_high_risk_terms("Injury", "The patient was burned in a fire.")
+        assert "burned" in terms
+
+    def test_burn_in_eye_is_still_detected(self):
+        terms = detect_high_risk_terms("Injury", "The patient had a chemical burn in the eye.")
+        assert "burn" in terms
+
     def test_override_raises_urgency_and_flags(self):
         record = make_record("The patient was hospitalized with diabetic ketoacidosis (DKA).")
         extraction = make_extraction(
@@ -186,6 +194,49 @@ class TestFullPipeline:
         assert result.final_extraction.root_cause_category == "INSUFFICIENT_DATA"
         assert result.follow_up_action == "REQUEST_HOSPITAL_FOLLOWUP"
         assert "INSUFFICIENT_DATA_ABSTENTION" in result.flags
+
+    def test_abstention_never_downgrades_urgency(self):
+        record = make_record("The pump failed.")
+        extraction = make_extraction(
+            evidence_quote="The pump failed.",
+            recommended_urgency="Urgent_Vigilance_Escalation",
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.abstained is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert result.original_urgency == "Urgent_Vigilance_Escalation"
+
+    def test_abstention_can_raise_but_records_model_original_urgency(self):
+        record = make_record("The pump failed.")
+        extraction = make_extraction(
+            evidence_quote="The pump failed.",
+            recommended_urgency="Routine_Log",
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.abstained is True
+        assert result.final_urgency == "QA_Investigation"
+        assert result.original_urgency == "Routine_Log"
+
+    def test_pii_in_risk_signals_and_audit_is_redacted(self):
+        narrative = (
+            "The customer called from 555-123-4567 and reported that the insulin pump "
+            "reservoir was damaged during insertion. The reservoir was replaced and the "
+            "pump continued to deliver insulin normally. The device was returned for analysis."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the insulin pump reservoir was damaged during insertion",
+            risk_signals=["called from 555-123-4567"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals
+        assert all("555-123-4567" not in signal for signal in result.risk_signals)
+        assert all("555-123-4567" not in signal for signal in result.grounded_risk_signals)
+        assert all(
+            "555-123-4567" not in signal
+            for signal in result.display_extraction["risk_signals"]
+        )
+        assert "[PHONE]" in "; ".join(entry["detail"] for entry in result.audit_log)
 
     def test_status_is_always_pending_human_approval(self):
         record = make_record("The pump sounded an occlusion alarm during use.")

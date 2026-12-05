@@ -23,6 +23,18 @@ from agent import Extraction
 
 PENDING_STATUS = "PENDING_QA_SPECIALIST_APPROVAL"
 
+URGENCY_RANK = {
+    "Routine_Log": 0,
+    "QA_Investigation": 1,
+    "Urgent_Vigilance_Escalation": 2,
+}
+
+
+def _higher_urgency(current: str, floor: str) -> str:
+    """Return whichever urgency is higher so guardrails can only raise it."""
+    return floor if URGENCY_RANK.get(floor, 0) > URGENCY_RANK.get(current, 0) else current
+
+
 # High-risk clinical terms. The list is deliberately explicit and auditable.
 # "Close variants" cover common inflections; the override is additive only.
 # Specific phrases are preferred over bare words (e.g. "broken arm" rather than
@@ -208,7 +220,7 @@ def _is_negated(text: str, start: int) -> bool:
 def _is_burn_in_false_positive(text: str, start: int, term: str) -> bool:
     if term not in {"burn", "burns", "burned", "burnt"}:
         return False
-    return re.match(r"(?:-|\s)?in\b", text[start + len(term) :]) is not None
+    return re.match(r"-in\b", text[start + len(term) :]) is not None
 
 
 def detect_high_risk_terms(event_type: str, narrative: str) -> list[str]:
@@ -375,11 +387,14 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
     # 2. Calibrated abstention
     abstention = assess_abstention(narrative, extraction)
     final = extraction.model_copy(deep=True)
+    original_urgency = final.recommended_urgency
     abstained = bool(abstention["abstain"])
     follow_up_action: str | None = None
     if abstained:
         final.root_cause_category = "INSUFFICIENT_DATA"
-        final.recommended_urgency = "QA_Investigation"
+        final.recommended_urgency = _higher_urgency(
+            final.recommended_urgency, "QA_Investigation"
+        )
         final.routed_to = "Regulatory_Vigilance"
         follow_up_action = "REQUEST_HOSPITAL_FOLLOWUP"
         flags.append("INSUFFICIENT_DATA_ABSTENTION")
@@ -404,7 +419,6 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         )
 
     # 3. Additive fail-safe safety override (keyword floor + grounded risk signals)
-    original_urgency = final.recommended_urgency
     safety_terms = detect_high_risk_terms(event_type, narrative)
 
     # Model-proposed risk signals are verified deterministically against the
@@ -508,7 +522,39 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
     display_device, device_pii = redact_pii(final.device_identified)
     display_harm, harm_pii = redact_pii(final.clinical_harm_summary or "")
     display_reasoning, reasoning_pii = redact_pii(final.reasoning_trace)
-    pii_redactions = sorted(set(narrative_pii + quote_pii + failure_pii + device_pii + harm_pii + reasoning_pii))
+
+    display_risk_signals: list[str] = []
+    display_grounded_risk_signals: list[str] = []
+    display_ungrounded_risk_signals: list[str] = []
+    signal_pii: list[str] = []
+    for source, target in (
+        (risk_signals, display_risk_signals),
+        (grounded_risk_signals, display_grounded_risk_signals),
+        (ungrounded_risk_signals, display_ungrounded_risk_signals),
+    ):
+        for signal in source:
+            redacted_signal, labels = redact_pii(signal)
+            target.append(redacted_signal)
+            signal_pii.extend(labels)
+
+    audit_pii: list[str] = []
+    for entry in audit:
+        redacted_detail, labels = redact_pii(str(entry.get("detail", "")))
+        entry["detail"] = redacted_detail
+        audit_pii.extend(labels)
+
+    pii_redactions = sorted(
+        set(
+            narrative_pii
+            + quote_pii
+            + failure_pii
+            + device_pii
+            + harm_pii
+            + reasoning_pii
+            + signal_pii
+            + audit_pii
+        )
+    )
     if pii_redactions:
         flags.append("PII_REDACTED")
         audit.append(
@@ -535,6 +581,7 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
             "clinical_harm_summary": display_harm or None,
             "evidence_quote": display_quote,
             "reasoning_trace": display_reasoning,
+            "risk_signals": display_risk_signals,
         }
     )
 
@@ -583,9 +630,9 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         safety_override_triggered=safety_override,
         urgency_raised=urgency_raised,
         safety_terms=safety_terms,
-        risk_signals=risk_signals,
-        grounded_risk_signals=grounded_risk_signals,
-        ungrounded_risk_signals=ungrounded_risk_signals,
+        risk_signals=display_risk_signals,
+        grounded_risk_signals=display_grounded_risk_signals,
+        ungrounded_risk_signals=display_ungrounded_risk_signals,
         pii_found=bool(pii_redactions),
         pii_redactions=pii_redactions,
         prompt_injection_suspected=bool(injection_patterns),

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from analytics import guardrail_status, summarise_rows
+from types import SimpleNamespace
+
+from analytics import guardrail_status, payload_to_row, summarise_rows
 
 
 def row(**overrides):
@@ -37,6 +39,30 @@ class TestGuardrailStatus:
             )
             == "hallucination_warning"
         )
+
+
+class TestPayloadToRow:
+    def test_uses_redacted_display_fields_not_raw_extraction(self):
+        guardrail = SimpleNamespace(
+            display_extraction={
+                "root_cause_category": "Hardware_Software_Defect",
+                "failure_mode": "Occlusion [PHONE]",
+                "routed_to": "QA_Engineering",
+                "clinical_harm_detected": True,
+            },
+            final_extraction=SimpleNamespace(
+                root_cause_category="Hardware_Software_Defect",
+                failure_mode="Occlusion 555-123-4567",
+                routed_to="QA_Engineering",
+                clinical_harm_detected=True,
+            ),
+            final_urgency="Urgent_Vigilance_Escalation",
+            flags=["PII_REDACTED"],
+        )
+        row = payload_to_row({"report_key": "R1", "guardrails": guardrail})
+        assert "555-123-4567" not in row["failure_mode"]
+        assert row["clinical_harm_detected"] is True
+        assert row["recommended_urgency"] == "Urgent_Vigilance_Escalation"
 
 
 class TestSummary:
