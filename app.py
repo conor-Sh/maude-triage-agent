@@ -74,6 +74,39 @@ st.markdown(
         letter-spacing: 0.02em;
       }
       .muted { color: #5b6475; font-size: 0.86rem; }
+      .trust-hero {
+        border: 1px solid #d7e3f1;
+        border-radius: 0.8rem;
+        padding: 1.05rem 1.2rem;
+        margin: 0.2rem 0 0.8rem;
+        background: linear-gradient(135deg, #f6f9fd 0%, #eef4fb 100%);
+      }
+      .trust-eyebrow {
+        color: #2f5d8a;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+      }
+      .trust-title {
+        color: #16243a;
+        font-size: 1.12rem;
+        font-weight: 700;
+        margin: 0.2rem 0 0.25rem;
+      }
+      .trust-copy {
+        color: #43516a;
+        font-size: 0.9rem;
+        line-height: 1.45;
+        max-width: 74rem;
+      }
+      .trust-pillar {
+        border-left: 3px solid #2f5d8a;
+        padding-left: 0.65rem;
+        color: #43516a;
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+      .trust-pillar b { color: #16243a; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -499,9 +532,48 @@ def main() -> None:
 
     st.title("MAUDE Triage Agent")
     st.caption(
-        "Real openFDA device adverse-event reports → structured engineering/clinical triage → "
-        "deterministic guardrails → human QA handover."
+        "Safety-first triage for real openFDA device adverse-event reports. "
+        "Grounded extraction, deterministic guardrails, human QA handover."
     )
+
+    st.markdown(
+        """
+        <div class="trust-hero">
+          <div class="trust-eyebrow">RESPONSIBLE-AI FIRST</div>
+          <div class="trust-title">A grounded assistant, not an autonomous regulator.</div>
+          <div class="trust-copy">
+            Every clinical claim must be backed by a verbatim quote. High-risk language
+            triggers a deterministic override, thin reports abstain instead of guessing,
+            and every output stops at a QA specialist for approval. MAUDE and the live
+            recall cross-reference are the real-world setting that makes these safety
+            choices matter.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    pillar_a, pillar_b, pillar_c, pillar_d = st.columns(4)
+    with pillar_a:
+        st.markdown(
+            '<div class="trust-pillar"><b>Grounded</b><br>No quote, no claim.</div>',
+            unsafe_allow_html=True,
+        )
+    with pillar_b:
+        st.markdown(
+            '<div class="trust-pillar"><b>Fail-safe</b><br>High-risk terms raise urgency.</div>',
+            unsafe_allow_html=True,
+        )
+    with pillar_c:
+        st.markdown(
+            '<div class="trust-pillar"><b>Abstains</b><br>Thin reports say so.</div>',
+            unsafe_allow_html=True,
+        )
+    with pillar_d:
+        st.markdown(
+            '<div class="trust-pillar"><b>Human-owned</b><br>PENDING_QA_SPECIALIST_APPROVAL.</div>',
+            unsafe_allow_html=True,
+        )
 
     with st.sidebar:
         st.header("Input")
