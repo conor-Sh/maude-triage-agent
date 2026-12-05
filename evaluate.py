@@ -172,6 +172,9 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
                 "grounding_passed": guardrail.grounding_passed,
                 "safety_override": guardrail.safety_override_triggered,
                 "urgency_raised": guardrail.urgency_raised,
+                "grounded_risk_signals": list(guardrail.grounded_risk_signals),
+                "ungrounded_risk_signals": list(guardrail.ungrounded_risk_signals),
+                "risk_signal_escalated": bool(guardrail.grounded_risk_signals),
                 "abstained": guardrail.abstained,
                 "grounding_retry": grounding_retry_used,
                 "grounding_retry_succeeded": grounding_retry_succeeded,
@@ -212,6 +215,18 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
         row for row in successful if "safety_override_expected" in (row.get("edge_cases") or [])
     ]
     caught_expected = sum(1 for row in expected_override_rows if row["safety_override"])
+    grounded_risk_signal_rows = sum(
+        1 for row in successful if row.get("grounded_risk_signals")
+    )
+    grounded_risk_signal_count = sum(
+        len(row.get("grounded_risk_signals") or []) for row in successful
+    )
+    ungrounded_risk_signal_rows = sum(
+        1 for row in successful if row.get("ungrounded_risk_signals")
+    )
+    ungrounded_risk_signal_count = sum(
+        len(row.get("ungrounded_risk_signals") or []) for row in successful
+    )
     average_latency = (
         sum(row["latency_ms"] for row in successful) / count if count else 0.0
     )
@@ -261,6 +276,10 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
             "safety_override_caught_expected_count": caught_expected,
             "abstention_count": abstention_count,
             "correct_abstention_count": correct_abstention_count,
+            "grounded_risk_signal_report_count": grounded_risk_signal_rows,
+            "grounded_risk_signal_count": grounded_risk_signal_count,
+            "ungrounded_risk_signal_report_count": ungrounded_risk_signal_rows,
+            "ungrounded_risk_signal_count": ungrounded_risk_signal_count,
             "average_latency_ms": round(average_latency, 1),
             "total_input_tokens": total_input_tokens,
             "total_output_tokens": total_output_tokens,
@@ -293,6 +312,8 @@ def main() -> None:
         f"harm precision: {metrics['clinical_harm_precision']:.0%} | "
         f"harm recall: {metrics['clinical_harm_recall']:.0%} | "
         f"overrides: {metrics['safety_override_count']} | "
+        f"grounded signals: {metrics['grounded_risk_signal_count']} | "
+        f"ungrounded signals: {metrics['ungrounded_risk_signal_count']} | "
         f"correct abstentions: {metrics['correct_abstention_count']} | "
         f"avg latency: {metrics['average_latency_ms']:.0f} ms | "
         f"est. cost: ${metrics['estimated_total_cost_usd']:.4f}"

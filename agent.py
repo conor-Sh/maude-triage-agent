@@ -63,6 +63,16 @@ class Extraction(BaseModel):
             "the failure mode and clinical finding. Do not paraphrase or add quotes."
         )
     )
+    risk_signals: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Zero or more exact verbatim substrings copied character-for-character from the "
+            "narrative that each indicate potential patient harm or a serious safety risk "
+            "(injury, hospitalisation, emergency care, death, severe deterioration, implant "
+            "failure with harm, and similar). Return an empty list when none apply. Do not "
+            "paraphrase, fix spelling, or wrap in quotation marks."
+        ),
+    )
     reasoning_trace: str = Field(
         description="Two plain-English sentences explaining the triage decision to a non-specialist."
     )
@@ -121,6 +131,7 @@ GEMINI_RESPONSE_SCHEMA: dict[str, Any] = {
             ],
         },
         "evidence_quote": {"type": "STRING"},
+        "risk_signals": {"type": "ARRAY", "items": {"type": "STRING"}},
         "reasoning_trace": {"type": "STRING"},
     },
     "required": [
@@ -132,6 +143,7 @@ GEMINI_RESPONSE_SCHEMA: dict[str, Any] = {
         "recommended_urgency",
         "routed_to",
         "evidence_quote",
+        "risk_signals",
         "reasoning_trace",
     ],
     "propertyOrdering": [
@@ -143,6 +155,7 @@ GEMINI_RESPONSE_SCHEMA: dict[str, Any] = {
         "recommended_urgency",
         "routed_to",
         "evidence_quote",
+        "risk_signals",
         "reasoning_trace",
     ],
 }
@@ -159,6 +172,12 @@ Rules:
   and quote the exact text that shows the lack of information.
 - clinical_harm_detected is true only when the narrative reports a patient injury, worsening condition,
   hospitalisation, emergency care, or death. Device malfunction alone is not clinical harm.
+- risk_signals is a list of EXACT verbatim substrings copied from the narrative that each indicate
+  potential patient harm or a serious safety risk (injury, hospitalisation, emergency care, death,
+  severe deterioration, implant failure with harm, and similar). Copy each signal character-for-character;
+  do not paraphrase, fix spelling, change punctuation, or wrap in quotation marks. Return an empty list
+  when the narrative contains no such signal. These are verified by a deterministic check later, so
+  accuracy matters more than completeness.
 - recommended_urgency: Routine_Log for low-risk device faults; QA_Investigation for engineering or
   batch issues; Urgent_Vigilance_Escalation when patient harm or a serious public-health risk is reported.
 - routed_to: QA_Engineering for device faults; Regulatory_Vigilance for reportability/recall concerns;

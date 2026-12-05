@@ -494,3 +494,33 @@ Each phase should leave the repo runnable.
 - **Abstention:** the model saying "not enough information" instead of guessing.
 - **HITL:** human-in-the-loop; a person approves before anything is submitted.
 - **Structured output:** forcing the model to return data in a fixed schema.
+
+---
+
+## Addendum: grounded model risk signals (layer on the safety override)
+
+A fixed keyword list cannot enumerate every high-risk phrasing, so the safety
+override has a second, model-assisted layer that stays fully auditable:
+
+- **Model proposes, deterministic check decides.** `Extraction` gains
+  `risk_signals: list[str]`: zero or more EXACT verbatim substrings copied from
+  the narrative that each indicate potential patient harm or a serious safety
+  risk. `guardrails.py` verifies every entry against the narrative with the same
+  case-insensitive, whitespace-normalised comparison used for `evidence_quote`.
+- **Additive only.** Any verbatim-grounded signal sets urgency to
+  `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
+  signals in the audit log. It can never lower urgency.
+- **Ungrounded signals are flagged, not trusted.** A proposed signal that is not
+  found verbatim is flagged `UNGROUNDED_RISK_SIGNAL` and logged, but must not
+  escalate.
+- **Deterministic keyword floor remains.** `HIGH_RISK_TERMS` is expanded with
+  phrases such as "sent to hospital", "taken to the emergency room", "hospital
+  visit", "fracture", "broken arm/leg/wrist/hip", "surgery", "intensive care",
+  "ICU", "life support", "amputation", "anaphylaxis", "stroke", "cardiac arrest",
+  "respiratory arrest", "hemorrhage"/"haemorrhage", "transfusion", and "permanent
+  injury". Specific phrases are preferred over a bare "broken" to avoid device
+  false positives, and negation handling is preserved.
+- **Tests and data.** Guardrail tests cover grounded escalation, ungrounded
+  flagging, the real "SENT TO HOSPITAL ... BROKEN ARM" injury case, and the
+  expansion/negation cases. `data/demo_results.json` and `data/eval_results.json`
+  are regenerated with the new schema.

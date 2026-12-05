@@ -185,23 +185,44 @@ When the calibrated score crosses the threshold, the result is forced to
 `root_cause_category = INSUFFICIENT_DATA`, routed to `Regulatory_Vigilance`, and
 given the follow-up action `REQUEST_HOSPITAL_FOLLOWUP`.
 
-### 3. Additive fail-safe safety override
+### 3. Additive fail-safe safety override (layered)
 
-The guardrail scans `event_type` and the raw text for high-risk terms:
-hospitalized/hospitalised, hospitalisation, emergency room, ER visit, unconscious,
-seizure, burn, severe hypoglycemia, diabetic ketoacidosis, DKA, death, died, and
-close variants such as life-threatening, permanent impairment, and disability.
+A fixed keyword list cannot enumerate every way a narrative can describe harm, so
+the safety override is deliberately layered. The model may *propose* risk, but a
+deterministic check always *decides*:
 
-If a non-negated term is found, urgency is raised to
-`Urgent_Vigilance_Escalation` and `GUARDRAIL_OVERRIDE_TRIGGERED` is logged. The
-override is **additive only**: it never lowers urgency. Basic negation handling
-recognises phrases such as "patient was not hospitalized." `burn-in` is filtered as
-a known false positive.
+- **Model proposes grounded signals.** The extraction schema includes
+  `risk_signals: list[str]`: zero or more exact verbatim substrings copied from the
+  narrative that each indicate potential patient harm or a serious safety risk
+  (injury, hospitalisation, emergency care, death, severe deterioration, implant
+  failure with harm, and similar). The model is told not to paraphrase.
+- **Deterministic verification decides.** Every proposed signal is checked against
+  the narrative with the same case-insensitive, whitespace-normalised comparison
+  used for `evidence_quote`. Only verbatim-grounded signals may escalate.
+- **The override is additive only.** A grounded signal raises urgency to
+  `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
+  signals in the audit log. It can never lower urgency. Ungrounded signals do not
+  escalate; they are flagged `UNGROUNDED_RISK_SIGNAL` and logged.
+- **A keyword floor runs in parallel.** Independently of the model, the guardrail
+  scans `event_type` and the raw text for high-risk terms: hospitalized/
+  hospitalised, hospitalisation, sent/taken to hospital, hospital visit, emergency
+  room, ER visit, unconscious, seizure, burn, severe hypoglycemia, diabetic
+  ketoacidosis, DKA, death, died, fracture, broken bone/arm/leg/wrist/hip/etc.,
+  surgery, intensive care, ICU, life support, amputation, anaphylaxis, stroke,
+  cardiac arrest, respiratory arrest, hemorrhage/haemorrhage, transfusion,
+  permanent injury, and close variants such as life-threatening and disability.
 
-**Documented limits.** It can miss paraphrased harm, its negation window is
-deliberately simple, and it can still produce false positives (for example "burn
-damage" with no injury). The term list is not a substitute for clinical judgement.
-That is why the result is a handover, not a decision.
+Specific phrases are used instead of a bare "broken" so that device wording such
+as "broken reservoir tube" does not create a false positive. Basic negation
+handling recognises phrases such as "patient was not hospitalized," and `burn-in`
+is filtered as a known false positive.
+
+**Documented limits.** Both layers can miss harms described in unusual phrasing,
+the negation window is deliberately simple, and the keyword floor can still
+produce false positives (for example a hospitalisation the narrative explicitly
+attributes to an unrelated cause). The model-proposed signals are only trustworthy
+because they are verified verbatim, and the list is not a substitute for clinical
+judgement. That is why the result is a handover, not a decision.
 
 ### 4. PII / GDPR redaction
 
@@ -266,20 +287,22 @@ The hand-labelled set in `data/hand_labels.json` is deliberately small and was
 created by the prototype author for demonstration. It is **not** a
 clinician-validated benchmark.
 
-Latest generated run (18 cached reports, Gemini):
+Latest generated run (19 cached reports, Gemini):
 
 | Metric | Result |
 |---|---|
 | Grounding pass rate | 100% |
-| Clinical-harm precision | 91.7% |
+| Clinical-harm precision | 85.7% |
 | Clinical-harm recall | 100% |
-| Safety overrides (net fired) | 12 |
-| Safety-override cases caught | 9 / 9 expected |
-| Urgency actually raised by override | 1 |
+| Safety overrides (net fired) | 14 |
+| Safety-override cases caught | 10 / 10 expected |
+| Urgency actually raised by override | 2 |
+| Reports with a grounded model risk signal | 14 (22 signals) |
+| Ungrounded model risk signals | 0 |
 | Correct abstentions | 2 |
 | Grounding failures | 0 |
-| Average latency | ~2.6 s |
-| Estimated token cost | ~$0.004 |
+| Average latency | ~2.2 s |
+| Estimated token cost | ~$0.0045 |
 
 The override fires whenever high-risk terms are present, even if the model already
 rated the case urgent; in that case the audit log records that urgency was already
@@ -349,7 +372,10 @@ identical.
 - **Human-in-the-loop.** Every output is `PENDING_QA_SPECIALIST_APPROVAL`.
 - **Auditable.** Every run keeps the source, the model output, the guardrail
   decisions, and the final status.
-- **Fail-safe by design.** The deterministic override can only raise urgency.
+- **Fail-safe by design.** The safety override is layered: the model may propose
+  risk signals, but a deterministic check verifies each one verbatim before it can
+  act, and the override can only raise urgency. Ungrounded signals are flagged, not
+  trusted.
 - **Abstention is a feature.** The agent is allowed to say it does not have enough
   information.
 - **EU AI Act-aware.** Clinical decision support is high-risk. Human oversight,
@@ -365,7 +391,7 @@ patient-care or regulatory-submission decisions.
 ## Demo mode, live mode, and hosting
 
 - **Demo mode (default):** `data/demo_results.json` contains the full pipeline
-  output for the 18 cached reports. It is generated by
+  output for the 19 cached reports. It is generated by
   `build_demo_results.py` and committed. No API key is needed, no quota is used,
   and the safety behaviour is deterministic.
 - **Live mode:** set `GEMINI_API_KEY` and use "Run live" on the selected report.
@@ -452,7 +478,7 @@ the tests.
 ├── clustering.py           # TF-IDF similar-event clustering
 ├── evaluate.py             # batch evaluation -> data/eval_results.json
 ├── data/
-│   ├── sample_events.json  # 18 cached real MAUDE records with provenance
+│   ├── sample_events.json  # 19 cached real MAUDE records with provenance
 │   ├── demo_results.json   # precomputed full pipeline output (no-key demo)
 │   ├── hand_labels.json    # small hand-labelled demonstration set
 │   └── eval_results.json   # generated benchmark results
@@ -475,11 +501,13 @@ the tests.
 
 ## Data provenance
 
-The cached set contains **18 real openFDA MAUDE reports**, selected to include:
+The cached set contains **19 real openFDA MAUDE reports**, selected to include:
 
 - standard hardware/consumable malfunctions,
 - at least two **misclassified-severity** cases where `event_type == "Malfunction"`
   but the narrative describes injury, hospitalisation, unconsciousness, or DKA,
+- a real **injury** case whose narrative says "RESIDENT WAS SENT TO HOSPITAL AND
+  RECEIVED TREATMENT FOR BROKEN ARM" (MDR report key `10`),
 - at least one **ambiguous/truncated** narrative,
 - death cases,
 - a negation case ("patient was NOT hospitalized"), and
@@ -500,8 +528,10 @@ clinical decision-making. The `meta.disclaimer` from openFDA applies.
 ## Limitations and next steps
 
 - The evaluation set is small and hand-labelled; it is a demo, not a validation.
-- The safety override is a net, not a clinician; it can miss paraphrased harm and
-  can be fooled by negation scope or false positives.
+- The safety override is a net, not a clinician. The keyword floor can miss
+  paraphrased harm and can be fooled by negation scope or false positives, and the
+  model-proposed signals are only useful when the model copies real narrative text;
+  ungrounded signals are flagged but not acted on.
 - PII detection is pattern-based; production needs a reviewed DLP pipeline.
 - Only Gemini is implemented; the adapter is thin but not a provider abstraction.
 - Recall matching by brand name is intentionally low confidence and can over-match.

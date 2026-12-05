@@ -337,6 +337,11 @@ def render_result(record: dict[str, Any], payload: dict[str, Any], source_label:
                     "display_extraction": guardrail.display_extraction,
                     "guardrail_flags": guardrail.flags,
                     "guardrail_status": guardrail.status,
+                    "risk_signals": {
+                        "model_proposed": guardrail.risk_signals,
+                        "verbatim_grounded": guardrail.grounded_risk_signals,
+                        "ungrounded_flagged": guardrail.ungrounded_risk_signals,
+                    },
                     "grounding_retry": {
                         "used": payload["grounding_retry_used"],
                         "succeeded": payload["grounding_retry_succeeded"],

@@ -22,6 +22,7 @@
     "10027477": {"clinical_harm_detected": true, "note": "Hospitalised with ketoacidosis, despite a contradictory no-harm statement."},
     "1000021": {"clinical_harm_detected": true, "note": "Burns and subsequent death reported."},
     "10000881": {"clinical_harm_detected": true, "note": "Fatal PEG-tube complication."},
-    "1003472": {"clinical_harm_detected": true, "note": "Hospitalised for several hours after a glucose-meter discrepancy."}
+    "1003472": {"clinical_harm_detected": true, "note": "Hospitalised for several hours after a glucose-meter discrepancy."},
+    "10": {"clinical_harm_detected": true, "note": "Resident sent to hospital and treated for a broken arm after becoming entrapped in a bed siderail."}
   }
 }

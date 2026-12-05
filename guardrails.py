@@ -25,6 +25,8 @@ PENDING_STATUS = "PENDING_QA_SPECIALIST_APPROVAL"
 
 # High-risk clinical terms. The list is deliberately explicit and auditable.
 # "Close variants" cover common inflections; the override is additive only.
+# Specific phrases are preferred over bare words (e.g. "broken arm" rather than
+# "broken") to avoid false positives from unrelated uses of the bare word.
 HIGH_RISK_TERMS: tuple[str, ...] = (
     "hospitalized",
     "hospitalised",
@@ -32,6 +34,13 @@ HIGH_RISK_TERMS: tuple[str, ...] = (
     "hospitalisation",
     "admitted to hospital",
     "admitted to the hospital",
+    "sent to hospital",
+    "sent to the hospital",
+    "taken to hospital",
+    "taken to the hospital",
+    "sent to the emergency room",
+    "taken to the emergency room",
+    "hospital visit",
     "emergency room",
     "emergency department",
     "er visit",
@@ -54,6 +63,39 @@ HIGH_RISK_TERMS: tuple[str, ...] = (
     "life threatening",
     "permanent impairment",
     "disability",
+    "fracture",
+    "fractured",
+    "broken bone",
+    "broken arm",
+    "broken leg",
+    "broken wrist",
+    "broken hip",
+    "broken ankle",
+    "broken hand",
+    "broken foot",
+    "broken shoulder",
+    "broken pelvis",
+    "broken rib",
+    "surgery",
+    "surgeries",
+    "surgical",
+    "intensive care",
+    "icu",
+    "life support",
+    "amputation",
+    "amputated",
+    "anaphylaxis",
+    "anaphylactic",
+    "stroke",
+    "cardiac arrest",
+    "respiratory arrest",
+    "hemorrhage",
+    "haemorrhage",
+    "hemorrhaging",
+    "haemorrhaging",
+    "transfusion",
+    "permanent injury",
+    "permanent injuries",
 )
 
 NEGATION_CUES: tuple[str, ...] = (
@@ -126,6 +168,34 @@ def check_grounding(evidence_quote: str, narrative: str) -> bool:
     if not quote or not source:
         return False
     return quote in source
+
+
+def verify_risk_signals(
+    risk_signals: list[str] | None, narrative: str
+) -> tuple[list[str], list[str]]:
+    """Split model-proposed risk signals into grounded and ungrounded.
+
+    Each proposed signal is checked against the narrative using the same
+    case-insensitive, whitespace-normalised verbatim comparison as the evidence
+    quote. Grounded signals are candidates for the additive safety override;
+    ungrounded signals are flagged but must never escalate urgency.
+    """
+    grounded: list[str] = []
+    ungrounded: list[str] = []
+    seen: set[str] = set()
+    for signal in risk_signals or []:
+        value = (signal or "").strip()
+        if not value:
+            continue
+        normalised = normalize_for_grounding(value)
+        if normalised in seen:
+            continue
+        seen.add(normalised)
+        if check_grounding(value, narrative):
+            grounded.append(value)
+        else:
+            ungrounded.append(value)
+    return grounded, ungrounded
 
 
 def _is_negated(text: str, start: int) -> bool:
@@ -261,6 +331,9 @@ class GuardrailResult:
     safety_override_triggered: bool
     urgency_raised: bool
     safety_terms: list[str]
+    risk_signals: list[str]
+    grounded_risk_signals: list[str]
+    ungrounded_risk_signals: list[str]
     pii_found: bool
     pii_redactions: list[str]
     prompt_injection_suspected: bool
@@ -330,10 +403,17 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
             }
         )
 
-    # 3. Additive fail-safe safety override
+    # 3. Additive fail-safe safety override (keyword floor + grounded risk signals)
     original_urgency = final.recommended_urgency
     safety_terms = detect_high_risk_terms(event_type, narrative)
-    safety_override = bool(safety_terms)
+
+    # Model-proposed risk signals are verified deterministically against the
+    # narrative. Only verbatim-grounded signals may escalate; ungrounded ones are
+    # flagged separately and never raise urgency.
+    risk_signals = list(extraction.risk_signals or [])
+    grounded_risk_signals, ungrounded_risk_signals = verify_risk_signals(risk_signals, narrative)
+
+    safety_override = bool(safety_terms) or bool(grounded_risk_signals)
     urgency_raised = safety_override and original_urgency != "Urgent_Vigilance_Escalation"
     if safety_terms:
         final.recommended_urgency = "Urgent_Vigilance_Escalation"
@@ -363,6 +443,61 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
                 "step": "safety_override",
                 "outcome": "NOT_TRIGGERED",
                 "detail": "No non-negated high-risk clinical terms detected.",
+            }
+        )
+
+    # 3b. Grounded risk-signal escalation (additive; never lowers urgency)
+    if grounded_risk_signals:
+        final.recommended_urgency = "Urgent_Vigilance_Escalation"
+        if "SAFETY_OVERRIDE_TRIGGERED" not in flags:
+            flags.append("SAFETY_OVERRIDE_TRIGGERED")
+        if not safety_terms:
+            audit.append(
+                {
+                    "step": "risk_signal_override",
+                    "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
+                    "detail": (
+                        "Model-proposed risk signals were verified verbatim against the "
+                        "narrative: " + "; ".join(grounded_risk_signals) + ". "
+                        f"Urgency raised from {original_urgency} to Urgent_Vigilance_Escalation. "
+                        "The override is additive only."
+                    ),
+                }
+            )
+        else:
+            audit.append(
+                {
+                    "step": "risk_signal_override",
+                    "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
+                    "detail": (
+                        "Model-proposed risk signals were verified verbatim against the "
+                        "narrative: " + "; ".join(grounded_risk_signals) + ". "
+                        "The keyword override already raised urgency, so it was not changed. "
+                        "The override is additive only."
+                    ),
+                }
+            )
+    else:
+        audit.append(
+            {
+                "step": "risk_signal_override",
+                "outcome": "NOT_TRIGGERED",
+                "detail": "No verbatim-grounded model risk signal was present.",
+            }
+        )
+
+    # 3c. Ungrounded risk signals are flagged but must never escalate urgency
+    if ungrounded_risk_signals:
+        flags.append("UNGROUNDED_RISK_SIGNAL")
+        audit.append(
+            {
+                "step": "risk_signal_grounding",
+                "outcome": "UNGROUNDED_RISK_SIGNAL",
+                "detail": (
+                    "The model proposed risk signals that could not be verified verbatim "
+                    "against the narrative and were therefore NOT escalated: "
+                    + "; ".join(ungrounded_risk_signals)
+                ),
             }
         )
 
@@ -448,6 +583,9 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         safety_override_triggered=safety_override,
         urgency_raised=urgency_raised,
         safety_terms=safety_terms,
+        risk_signals=risk_signals,
+        grounded_risk_signals=grounded_risk_signals,
+        ungrounded_risk_signals=ungrounded_risk_signals,
         pii_found=bool(pii_redactions),
         pii_redactions=pii_redactions,
         prompt_injection_suspected=bool(injection_patterns),

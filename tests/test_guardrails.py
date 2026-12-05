@@ -13,6 +13,20 @@ from guardrails import (
     detect_high_risk_terms,
     detect_prompt_injection,
     redact_pii,
+    verify_risk_signals,
+)
+
+# Real openFDA MAUDE report (mdr_report_key=10, event_type=Injury). The exact
+# wording below is copied from the public record so the risk-signal path is
+# exercised against a real narrative rather than a contrived one.
+BROKEN_ARM_NARRATIVE = (
+    "RESIDENT WAS IN BED WITH BOTH SIDERAILS IN \"UP\" POSITION.  NURSING ASSISTANT "
+    "HEARD A NOISE AND WENT INTO RESIDENT'S ROOM.  RESIDENT WAS LYING ON THE FLOOR "
+    "WITH LEFT ARM STUCK BETWEEN THE MATRESS FRAME AND SIDERAIL;  RESIDENT WAS SENT "
+    "TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM.  SIDERAIL WAS EVALUATED IN "
+    "\"UP\" POSITION - SIDERAIL LOCK IS IN WORKING ORDER.  PATIENT MEDICAL STATUS "
+    "PRIOR TO EVENT:  FAIR CONDITION.  DEVICE WAS EVALUATED AFTER THE EVENT.  "
+    "CONCLUSION:  NO FAILURE DETECTED AND PRODUCT WITHIN SPECIFICATION."
 )
 
 
@@ -214,3 +228,110 @@ def test_redact_pii_categories():
     assert "2024-05-06" not in redacted
     assert "EMAIL" in labels
     assert "DATE" in labels
+
+
+class TestRiskSignals:
+    """Model-proposed signals escalate only when verbatim-grounded."""
+
+    def test_grounded_risk_signal_escalates(self):
+        narrative = (
+            "The insulin pump delivered an incorrect dose overnight. The patient "
+            "developed a severe infection at the infusion site and required "
+            "intravenous antibiotics in the clinic. The device was returned for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="required intravenous antibiotics in the clinic",
+            recommended_urgency="Routine_Log",
+            risk_signals=["required intravenous antibiotics in the clinic"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == ["required intravenous antibiotics in the clinic"]
+        assert result.ungrounded_risk_signals == []
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert "SAFETY_OVERRIDE_TRIGGERED" in result.flags
+        assert any(
+            entry["outcome"] == "RISK_SIGNAL_OVERRIDE_TRIGGERED" for entry in result.audit_log
+        )
+        assert result.safety_terms == []
+
+    def test_ungrounded_risk_signal_flagged_but_not_escalated(self):
+        narrative = (
+            "The customer reported that the insulin pump reservoir was damaged "
+            "during insertion. The reservoir was replaced and the pump continued to "
+            "deliver insulin normally. No patient harm requiring medical intervention "
+            "was reported. The device was returned to the manufacturer for "
+            "engineering analysis and the investigation is ongoing."
+        )
+        record = make_record(narrative)
+        extraction = make_extraction(
+            evidence_quote="the insulin pump reservoir was damaged during insertion",
+            recommended_urgency="QA_Investigation",
+            risk_signals=["the battery exploded and caught fire"],
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.grounded_risk_signals == []
+        assert result.ungrounded_risk_signals == ["the battery exploded and caught fire"]
+        assert result.safety_override_triggered is False
+        assert result.final_urgency == "QA_Investigation"
+        assert "UNGROUNDED_RISK_SIGNAL" in result.flags
+        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
+        assert any(
+            entry["outcome"] == "UNGROUNDED_RISK_SIGNAL" for entry in result.audit_log
+        )
+
+    def test_verify_risk_signals_splits_grounded_and_ungrounded(self):
+        narrative = "The patient was hospitalized for two days after the event."
+        grounded, ungrounded = verify_risk_signals(
+            ["was hospitalized", "the device caught fire"], narrative
+        )
+        assert grounded == ["was hospitalized"]
+        assert ungrounded == ["the device caught fire"]
+
+    def test_real_broken_arm_case_reaches_urgent(self):
+        record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")
+        extraction = make_extraction(
+            device_identified="Manual hospital bed",
+            evidence_quote="RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM.",
+            recommended_urgency="Routine_Log",
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert "sent to hospital" in result.safety_terms
+        assert "broken arm" in result.safety_terms
+        assert "SAFETY_OVERRIDE_TRIGGERED" in result.flags
+
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            "taken to the emergency room",
+            "hospital visit",
+            "fracture",
+            "broken bone",
+            "surgery",
+            "intensive care",
+            "life support",
+            "amputation",
+            "anaphylaxis",
+            "stroke",
+            "cardiac arrest",
+            "respiratory arrest",
+            "haemorrhage",
+            "transfusion",
+            "permanent injury",
+        ],
+    )
+    def test_expanded_high_risk_phrases_detected(self, phrase):
+        narrative = f"The patient required care and the record notes {phrase} afterwards."
+        assert phrase in detect_high_risk_terms("Malfunction", narrative)
+
+    def test_bare_broken_device_wording_is_not_a_harm_signal(self):
+        narrative = "UNIT RECEIVED WITH A BROKEN RESERVOIR TUBE LIP AND CRACKED CASE."
+        assert detect_high_risk_terms("Malfunction", narrative) == []
+
+    def test_negated_expanded_term_is_respected(self):
+        narrative = "Imaging showed no fracture and the patient was discharged home."
+        assert "fracture" not in detect_high_risk_terms("Malfunction", narrative)

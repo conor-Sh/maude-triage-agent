@@ -132,6 +132,12 @@ CURATED_REPORTS: list[tuple[str, list[str], str]] = [
         ["injury_case", "safety_override_expected"],
         "Blood-glucose meter discrepancy leading to a short hospitalization.",
     ),
+    (
+        "10",
+        ["injury_case", "safety_override_expected", "hospitalization_case"],
+        "Real injury report: resident sent to hospital and treated for a broken arm "
+        "after becoming entrapped in a manual hospital bed.",
+    ),
 ]
 
 
