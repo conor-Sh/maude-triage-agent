@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generated_at": "2026-12-05T13:18:34+00:00",
+    "generated_at": "2026-12-05T14:30:33+00:00",
     "count": 19,
     "model": "gemini-3.5-flash-lite",
     "provider": "Google Gemini",
@@ -44,7 +44,7 @@
           "risk_signals": [],
           "reasoning_trace": "The narrative indicates the transmitter stopped issuing readings after 2 months of use. There is no mention of patient harm or clinical injury. The text is very short and lacks sufficient details to determine a definitive root cause, warranting INSUFFICIENT_DATA. The appropriate routing is QA_Engineering for a device fault, with a Routine_Log urgency."
         },
-        "original_urgency": "QA_Investigation",
+        "original_urgency": "Routine_Log",
         "final_urgency": "QA_Investigation",
         "flags": [
           "INSUFFICIENT_DATA_ABSTENTION"
@@ -859,7 +859,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEING HOSPITALIZED FOR CARDIAC ISSUES. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEING HOSPITALIZED FOR CARDIAC ISSUES. Urgency raised from Routine_Log to Urgent_Vigilance_Escalation. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -933,7 +933,7 @@
           ],
           "reasoning_trace": "The narrative reports hip joint instability requiring the patient to be taken back for revision surgery, indicating clinical harm. However, the manufacturer stated that the exact cause could not be determined due to insufficient information and no medical records received. Therefore, root cause category is set to INSUFFICIENT_DATA. Clinical harm is present due to revision surgery/re-operation for instability. Routed to Clinical_Safety and marked as Urgent_Vigilance_Escalation."
         },
-        "original_urgency": "QA_Investigation",
+        "original_urgency": "Urgent_Vigilance_Escalation",
         "final_urgency": "Urgent_Vigilance_Escalation",
         "flags": [
           "INSUFFICIENT_DATA_ABSTENTION",
@@ -948,7 +948,7 @@
         ],
         "follow_up_action": "REQUEST_HOSPITAL_FOLLOWUP",
         "safety_override_triggered": true,
-        "urgency_raised": true,
+        "urgency_raised": false,
         "safety_terms": [],
         "risk_signals": [
           "PATIENT WAS TAKEN BACK FOR INSTABILITY."
@@ -997,7 +997,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT WAS TAKEN BACK FOR INSTABILITY.. Urgency raised from QA_Investigation to Urgent_Vigilance_Escalation. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT WAS TAKEN BACK FOR INSTABILITY.. The model already rated the case urgent, so urgency was not lowered or changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1028,7 +1028,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10001395\nDevice: 23MM MOD REV HIP BDY/BLT +10MMCOMPONENT LEVEL 9006-1-123\nSubmitter event type: Injury | received 2020-04-27\n\nFailure mode: Instability\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced instability requiring revision surgery to take the component back out.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Regulatory_Vigilance\nRequired follow-up: REQUEST_HOSPITAL_FOLLOWUP\nEvidence (verbatim verified): \"PATIENT WAS TAKEN BACK FOR INSTABILITY. UNSURE FROM THE INFORMATION AT THE HOSPITAL WHAT WAS TAKEN OUT. THERE IS NO MORE INFORMATION TO INFORM.\"\nGuardrails: safety override raised urgency; abstained for insufficient data\nRecall check: 299 matching recall record(s), most recent 2026-10-06 (Open, Classified, confidence medium). Reason: Personalized pelvic implants inadvertently mixed up and distributed to incorrect customers.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10001395\nDevice: 23MM MOD REV HIP BDY/BLT +10MMCOMPONENT LEVEL 9006-1-123\nSubmitter event type: Injury | received 2020-04-27\n\nFailure mode: Instability\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced instability requiring revision surgery to take the component back out.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Regulatory_Vigilance\nRequired follow-up: REQUEST_HOSPITAL_FOLLOWUP\nEvidence (verbatim verified): \"PATIENT WAS TAKEN BACK FOR INSTABILITY. UNSURE FROM THE INFORMATION AT THE HOSPITAL WHAT WAS TAKEN OUT. THERE IS NO MORE INFORMATION TO INFORM.\"\nGuardrails: safety override confirmed urgency was already at maximum; abstained for insufficient data\nRecall check: 299 matching recall record(s), most recent 2026-10-06 (Open, Classified, confidence medium). Reason: Personalized pelvic implants inadvertently mixed up and distributed to incorrect customers.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10009905": {
       "report_key": "10009905",
@@ -1139,7 +1139,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: THE PATIENT IS BEING TREATED FOR COVID-19 DESPITE NEGATIVE RESULTS. HE IS HOSPITALIZED AND ON A VENTILATOR.. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: THE PATIENT IS BEING TREATED FOR COVID-19 DESPITE NEGATIVE RESULTS. HE IS HOSPITALIZED AND ON A VENTILATOR.. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1170,7 +1170,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10009905\nDevice: ABBOTT REALTIME SARS-COV-2 AMPLIFICATION REAGENT KIT\nSubmitter event type: Malfunction | received 2020-04-29\n\nFailure mode: False negative test result suspected by physician\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient presented with COVID-19 symptoms, received an initial negative test result, and was subsequently hospitalized and placed on a ventilator while being treated for COVID-19 despite negative results.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE PATIENT IS BEING TREATED FOR COVID-19 DESPITE NEGATIVE RESULTS. HE IS HOSPITALIZED AND ON A VENTILATOR.\"\nGuardrails: safety override raised urgency; PII redacted in display copy\nRecall check: 40 matching recall record(s), most recent 2025-05-12 (Open, Classified, confidence medium). Reason: There were reports of an increase in reactive negative controls and false positive results.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10009905\nDevice: ABBOTT REALTIME SARS-COV-2 AMPLIFICATION REAGENT KIT\nSubmitter event type: Malfunction | received 2020-04-29\n\nFailure mode: False negative test result suspected by physician\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient presented with COVID-19 symptoms, received an initial negative test result, and was subsequently hospitalized and placed on a ventilator while being treated for COVID-19 despite negative results.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE PATIENT IS BEING TREATED FOR COVID-19 DESPITE NEGATIVE RESULTS. HE IS HOSPITALIZED AND ON A VENTILATOR.\"\nGuardrails: safety override confirmed urgency was already at maximum; PII redacted in display copy\nRecall check: 40 matching recall record(s), most recent 2025-05-12 (Open, Classified, confidence medium). Reason: There were reports of an increase in reactive negative controls and false positive results.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10021422": {
       "report_key": "10021422",
@@ -1287,7 +1287,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED DUE TO INAPPROPRIATE SHOCK DELIVERY; INAPPROPRIATE SHOCK DELIVERY FROM THE IMPLANTABLE CARDIOVERTER DEFIBRILLATOR (ICD) AND RIGHT VENTRICULAR (RV) LEAD; ARTIFACTS WERE SEEN ON THE RIGHT ATRIAL CHANNEL CAUSING PACING INHIBITION. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED DUE TO INAPPROPRIATE SHOCK DELIVERY; INAPPROPRIATE SHOCK DELIVERY FROM THE IMPLANTABLE CARDIOVERTER DEFIBRILLATOR (ICD) AND RIGHT VENTRICULAR (RV) LEAD; ARTIFACTS WERE SEEN ON THE RIGHT ATRIAL CHANNEL CAUSING PACING INHIBITION. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1318,7 +1318,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10021422\nDevice: TELIGEN IMPLANTABLE PULSE GENERATOR\nSubmitter event type: Malfunction | received 2020-05-04\n\nFailure mode: Inappropriate shock delivery and pacing inhibition due to artifacts\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The patient was hospitalized due to inappropriate shock delivery from the implantable cardioverter defibrillator and right ventricular lead, requiring replacement of the device and leads on the opposite side.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"IT WAS REPORTED THAT THIS PATIENT WAS HOSPITALIZED DUE TO INAPPROPRIATE SHOCK DELIVERY FROM THE IMPLANTABLE CARDIOVERTER DEFIBRILLATOR (ICD) AND RIGHT VENTRICULAR (RV) LEAD.\"\nGuardrails: safety override raised urgency\nRecall check: 113 matching recall record(s), most recent 2025-10-10 (Open, Classified, confidence medium). Reason: Software to enhance Safety Architecture is available and designed to prevent initiation of Safety Mode in an ambulatory setting due to a high battery impedance state for the ACCOLADE family of devices which includes ACCOLADE, PROPONENT, ESSENTIO, and ALTRUA 2 dual chamber (DR) standard life (SL) and DR extended life (EL) pacemakers; and VISIONIST and VALITUDE cardiac resynchronization therapy pacemakers (CRT-Ps).\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10021422\nDevice: TELIGEN IMPLANTABLE PULSE GENERATOR\nSubmitter event type: Malfunction | received 2020-05-04\n\nFailure mode: Inappropriate shock delivery and pacing inhibition due to artifacts\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The patient was hospitalized due to inappropriate shock delivery from the implantable cardioverter defibrillator and right ventricular lead, requiring replacement of the device and leads on the opposite side.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"IT WAS REPORTED THAT THIS PATIENT WAS HOSPITALIZED DUE TO INAPPROPRIATE SHOCK DELIVERY FROM THE IMPLANTABLE CARDIOVERTER DEFIBRILLATOR (ICD) AND RIGHT VENTRICULAR (RV) LEAD.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 113 matching recall record(s), most recent 2025-10-10 (Open, Classified, confidence medium). Reason: Software to enhance Safety Architecture is available and designed to prevent initiation of Safety Mode in an ambulatory setting due to a high battery impedance state for the ACCOLADE family of devices which includes ACCOLADE, PROPONENT, ESSENTIO, and ALTRUA 2 dual chamber (DR) standard life (SL) and DR extended life (EL) pacemakers; and VISIONIST and VALITUDE cardiac resynchronization therapy pacemakers (CRT-Ps).\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10042294": {
       "report_key": "10042294",
@@ -1439,7 +1439,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: DIABETIC KETOACIDOSIS (DKA); HOSPITALIZED; HYPERGLYCEMIA, VOMITING AND GASTROPARESIS. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: DIABETIC KETOACIDOSIS (DKA); HOSPITALIZED; HYPERGLYCEMIA, VOMITING AND GASTROPARESIS. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1489,7 +1489,7 @@
           "reason": "similar narrative"
         }
       ],
-      "handover": "QA handover - report 10042294\nDevice: OMNIPOD INSULIN PUMP\nSubmitter event type: Malfunction | received 2020-05-11\n\nFailure mode: Hyperglycemia and diabetic ketoacidosis associated with pump wear\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced diabetic ketoacidosis (DKA) requiring hospital admission for 5 days, with symptoms including hyperglycemia, vomiting, and gastroparesis.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE PRODUCT WAS NOT RETURNED FOR EVALUATION. WE ARE UNABLE TO CONFIRM ANY PRODUCT MALFUNCTION OR OTHER PRODUCT CONDITION TO HAVE CONTRIBUTED TO THE PATIENT'S KETOACIDOSIS AND HOSPITALIZATION.\"\nGuardrails: safety override raised urgency\nRecall check: 126 matching recall record(s), most recent 2025-03-03 (Open, Classified, confidence medium). Reason: All Medtronic MiniMed pumps (Paradigm series, Minimed 530G, 6XX series, and 7XX series) were found to have the potential for abnormal insulin delivery due to changes in air pressure, which can be found during airplane take-off or landing.  An unexpected additional dose of insulin, which can occur during take-off, can result in severe hypoglycemia, altered mental status, seizure, coma, or death.  An unexpected under-delivery of insulin, which can occur during landing, can result in severe hyperglycemia, dehydration, diabetic ketoacidosis, or death.\n\nDuring a delivery accuracy dry run testing of the 780G NGP infusion pump under dynamic pressure conditions, the firm observed that when air pressure decreased during take-off simulation, on average 0.569U more insulin was delivered in 15 minutes than the expected delivery volume at ambient pressure at 1 U/hr delivery rate; when air pressure increased during landing simulation, on average 0.537 U less insulin was delivered in 25 minutes than the expected delivery volume at ambient pressure at 1 U/hr delivery rate. The firm also observed that the mechanisms causing the variations in delivery volumes are independent of the delivery rate.\nSimilar cached events: 2\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10042294\nDevice: OMNIPOD INSULIN PUMP\nSubmitter event type: Malfunction | received 2020-05-11\n\nFailure mode: Hyperglycemia and diabetic ketoacidosis associated with pump wear\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced diabetic ketoacidosis (DKA) requiring hospital admission for 5 days, with symptoms including hyperglycemia, vomiting, and gastroparesis.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE PRODUCT WAS NOT RETURNED FOR EVALUATION. WE ARE UNABLE TO CONFIRM ANY PRODUCT MALFUNCTION OR OTHER PRODUCT CONDITION TO HAVE CONTRIBUTED TO THE PATIENT'S KETOACIDOSIS AND HOSPITALIZATION.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 126 matching recall record(s), most recent 2025-03-03 (Open, Classified, confidence medium). Reason: All Medtronic MiniMed pumps (Paradigm series, Minimed 530G, 6XX series, and 7XX series) were found to have the potential for abnormal insulin delivery due to changes in air pressure, which can be found during airplane take-off or landing.  An unexpected additional dose of insulin, which can occur during take-off, can result in severe hypoglycemia, altered mental status, seizure, coma, or death.  An unexpected under-delivery of insulin, which can occur during landing, can result in severe hyperglycemia, dehydration, diabetic ketoacidosis, or death.\n\nDuring a delivery accuracy dry run testing of the 780G NGP infusion pump under dynamic pressure conditions, the firm observed that when air pressure decreased during take-off simulation, on average 0.569U more insulin was delivered in 15 minutes than the expected delivery volume at ambient pressure at 1 U/hr delivery rate; when air pressure increased during landing simulation, on average 0.537 U less insulin was delivered in 25 minutes than the expected delivery volume at ambient pressure at 1 U/hr delivery rate. The firm also observed that the mechanisms causing the variations in delivery volumes are independent of the delivery rate.\nSimilar cached events: 2\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10008222": {
       "report_key": "10008222",
@@ -1607,7 +1607,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED FOR UNKNOWN REASONS; FOUND UNCONSCIOUS. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED FOR UNKNOWN REASONS; FOUND UNCONSCIOUS. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1666,7 +1666,7 @@
           "reason": "similar narrative"
         }
       ],
-      "handover": "QA handover - report 10008222\nDevice: PUMP MMT-1780KPK 670G PATHWAY BLACK MG\nSubmitter event type: Malfunction | received 2020-04-28\n\nFailure mode: Hospitalization due to unknown reasons with patient found unconscious\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient was found unconscious and hospitalized for unknown reasons, with a prior blood glucose reading of 207 mg/dL.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE CUSTOMER REPORTED BEING HOSPITALIZED FOR UNKNOWN REASONS. SHE WAS REPORTED BEING FOUND UNCONSCIOUS PRIOR TO BEING SENT TO THE EMERGENCY ROOM.\"\nGuardrails: safety override raised urgency\nRecall check: 23 matching recall record(s), most recent 2026-08-18 (Open, Classified, confidence medium). Reason: Loaner insulin pumps may have been cleaned with chemically incompatible products that could damage the pump case or keypad, allow moisture ingress, and result in insulin over- or under-delivery, potentially causing hypoglycemia, hyperglycemia, or diabetic ketoacidosis.\nSimilar cached events: 3\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10008222\nDevice: PUMP MMT-1780KPK 670G PATHWAY BLACK MG\nSubmitter event type: Malfunction | received 2020-04-28\n\nFailure mode: Hospitalization due to unknown reasons with patient found unconscious\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient was found unconscious and hospitalized for unknown reasons, with a prior blood glucose reading of 207 mg/dL.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE CUSTOMER REPORTED BEING HOSPITALIZED FOR UNKNOWN REASONS. SHE WAS REPORTED BEING FOUND UNCONSCIOUS PRIOR TO BEING SENT TO THE EMERGENCY ROOM.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 23 matching recall record(s), most recent 2026-08-18 (Open, Classified, confidence medium). Reason: Loaner insulin pumps may have been cleaned with chemically incompatible products that could damage the pump case or keypad, allow moisture ingress, and result in insulin over- or under-delivery, potentially causing hypoglycemia, hyperglycemia, or diabetic ketoacidosis.\nSimilar cached events: 3\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10013215": {
       "report_key": "10013215",
@@ -1777,7 +1777,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: CUSTOMER WAS HOSPITALIZED ON (B)(6) 2020 DUE TO DIABETIC KETOACIDOSIS WITH A HIGH BLOOD GLUCOSE LEVEL OF 28 MMOL/L; THE CUSTOMER EXPERIENCED NAUSEA AND VOMITING. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: CUSTOMER WAS HOSPITALIZED ON (B)(6) 2020 DUE TO DIABETIC KETOACIDOSIS WITH A HIGH BLOOD GLUCOSE LEVEL OF 28 MMOL/L; THE CUSTOMER EXPERIENCED NAUSEA AND VOMITING. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -1872,7 +1872,7 @@
           "reason": "similar narrative"
         }
       ],
-      "handover": "QA handover - report 10013215\nDevice: 640G INSULIN PUMP MMT-1711K\nSubmitter event type: Malfunction | received 2020-04-30\n\nFailure mode: PUMP ERROR 63 ALARM DUE TO BROKEN PIN 6 TRACE ON U1 KEYPAD ASSEMBLY\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The customer was hospitalized due to diabetic ketoacidosis with high blood glucose levels, accompanied by nausea and vomiting.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"INFORMATION RECEIVED BY MEDTRONIC INDICATED THAT THE CUSTOMER WAS HOSPITALIZED ON (B)(6) 2020 DUE TO DIABETIC KETOACIDOSIS WITH A HIGH BLOOD GLUCOSE LEVEL OF 28 MMOL/L.\"\nGuardrails: safety override raised urgency\nRecall check: 1 matching recall record(s), most recent 2024-10-03 (Open, Classified, confidence high). Reason: Insulin pumps that have been dropped, bumped, or experienced physical impact may have damage to internal electrical components, which may cause reduced pump battery life. Since the defect reduces the battery life overall, it shortens the time between low battery alarms and increases the frequency with which the user must insert a new battery. Further, the defect may also deliver the low battery alarm when there is significantly less time before the battery completely runs out, from the expected up to 10-hour buffer the low alert is supposed to signal, leading to device powering down and stopping insulin delivery unexpectedly. Per the firm, a subset of pumps with the defect showed the low alert alarm was delivered ~2.5 hours before the device shut off, however, patient reports indicate the time could be even shorter. Replacing the battery will not resolve this issue and the short battery life and the truncated low battery alert lead time will continue to occur. Early battery depletion could result in power loss and insulin delivery could be interrupted, resulting in under delivery of insulin potentially leading to hyperglycemia and/or DKA.\nSimilar cached events: 7\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10013215\nDevice: 640G INSULIN PUMP MMT-1711K\nSubmitter event type: Malfunction | received 2020-04-30\n\nFailure mode: PUMP ERROR 63 ALARM DUE TO BROKEN PIN 6 TRACE ON U1 KEYPAD ASSEMBLY\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The customer was hospitalized due to diabetic ketoacidosis with high blood glucose levels, accompanied by nausea and vomiting.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"INFORMATION RECEIVED BY MEDTRONIC INDICATED THAT THE CUSTOMER WAS HOSPITALIZED ON (B)(6) 2020 DUE TO DIABETIC KETOACIDOSIS WITH A HIGH BLOOD GLUCOSE LEVEL OF 28 MMOL/L.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 1 matching recall record(s), most recent 2024-10-03 (Open, Classified, confidence high). Reason: Insulin pumps that have been dropped, bumped, or experienced physical impact may have damage to internal electrical components, which may cause reduced pump battery life. Since the defect reduces the battery life overall, it shortens the time between low battery alarms and increases the frequency with which the user must insert a new battery. Further, the defect may also deliver the low battery alarm when there is significantly less time before the battery completely runs out, from the expected up to 10-hour buffer the low alert is supposed to signal, leading to device powering down and stopping insulin delivery unexpectedly. Per the firm, a subset of pumps with the defect showed the low alert alarm was delivered ~2.5 hours before the device shut off, however, patient reports indicate the time could be even shorter. Replacing the battery will not resolve this issue and the short battery life and the truncated low battery alert lead time will continue to occur. Early battery depletion could result in power loss and insulin delivery could be interrupted, resulting in under delivery of insulin potentially leading to hyperglycemia and/or DKA.\nSimilar cached events: 7\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10007263": {
       "report_key": "10007263",
@@ -1977,7 +1977,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED IN (B)(6) SINCE LAST NIGHT FOR COVID19 SUSPICION AND HALLUCINATIONS. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: HOSPITALIZED IN (B)(6) SINCE LAST NIGHT FOR COVID19 SUSPICION AND HALLUCINATIONS. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2036,7 +2036,7 @@
           "reason": "similar narrative"
         }
       ],
-      "handover": "QA handover - report 10007263\nDevice: CADD-LEGACY DUODOPA AMBULATORY INFUSION PUMP\nSubmitter event type: Malfunction | received 2020-04-28\n\nFailure mode: Pump setting error during handling\nRoot cause category: User_Setup_Error\nClinical harm: Yes - The patient was hospitalized for COVID-19 suspicion and hallucinations.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"IT WAS REPORTED THAT THE PATIENT WAS HOSPITALIZED IN (B)(6) SINCE LAST NIGHT FOR COVID19 SUSPICION AND HALLUCINATIONS.\"\nGuardrails: safety override raised urgency\nRecall check: 31 matching recall record(s), most recent 2026-11-06 (Open, Classified, confidence medium). Reason: The feeding pump may deliver enteral fluids outside its labeled accuracy specification of +/-5%. This inaccuracy can result in over-delivery or under-delivery of enteral fluids relative to the prescribed dose, if proper controls are not in place. Over- or under-delivery of enteral nutrition through the pump and associated feed sets could cause temporary or medically reversible adverse health consequences, with a remote probability of serious adverse health consequences.\nSimilar cached events: 3\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10007263\nDevice: CADD-LEGACY DUODOPA AMBULATORY INFUSION PUMP\nSubmitter event type: Malfunction | received 2020-04-28\n\nFailure mode: Pump setting error during handling\nRoot cause category: User_Setup_Error\nClinical harm: Yes - The patient was hospitalized for COVID-19 suspicion and hallucinations.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"IT WAS REPORTED THAT THE PATIENT WAS HOSPITALIZED IN (B)(6) SINCE LAST NIGHT FOR COVID19 SUSPICION AND HALLUCINATIONS.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 31 matching recall record(s), most recent 2026-11-06 (Open, Classified, confidence medium). Reason: The feeding pump may deliver enteral fluids outside its labeled accuracy specification of +/-5%. This inaccuracy can result in over-delivery or under-delivery of enteral fluids relative to the prescribed dose, if proper controls are not in place. Over- or under-delivery of enteral nutrition through the pump and associated feed sets could cause temporary or medically reversible adverse health consequences, with a remote probability of serious adverse health consequences.\nSimilar cached events: 3\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10018501": {
       "report_key": "10018501",
@@ -2157,7 +2157,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: THERE IS THE 3 MM LONG CUT ON THE DRAIN, BETWEEN BLACK DOT AND FLUTED PART.; THE INCISION SITE WAS REOPENED, THEN ANOTHER DRAIN WAS PLACED.; THE PATIENT IS CURRENTLY HOSPITALIZED.. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: THERE IS THE 3 MM LONG CUT ON THE DRAIN, BETWEEN BLACK DOT AND FLUTED PART.; THE INCISION SITE WAS REOPENED, THEN ANOTHER DRAIN WAS PLACED.; THE PATIENT IS CURRENTLY HOSPITALIZED.. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2188,7 +2188,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10018501\nDevice: BLAKE (R) DRAIN 10FR ROUND\nSubmitter event type: Malfunction | received 2020-05-01\n\nFailure mode: 3 mm long cut on the drain resulting in exudate leakage\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The patient underwent an extended laminectomy procedure due to a cut in the drain requiring the incision site to be reopened and another drain placed, and the patient remains hospitalized.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THERE IS THE 3 MM LONG CUT ON THE DRAIN, BETWEEN BLACK DOT AND FLUTED PART.\"\nGuardrails: safety override raised urgency; PII redacted in display copy\nRecall check: 82 matching recall record(s), most recent 2026-04-06 (Open, Classified, confidence medium). Reason: Products from the affected device lots were labeled with expiration dates that exceed the true shelf life.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10018501\nDevice: BLAKE (R) DRAIN 10FR ROUND\nSubmitter event type: Malfunction | received 2020-05-01\n\nFailure mode: 3 mm long cut on the drain resulting in exudate leakage\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - The patient underwent an extended laminectomy procedure due to a cut in the drain requiring the incision site to be reopened and another drain placed, and the patient remains hospitalized.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THERE IS THE 3 MM LONG CUT ON THE DRAIN, BETWEEN BLACK DOT AND FLUTED PART.\"\nGuardrails: safety override confirmed urgency was already at maximum; PII redacted in display copy\nRecall check: 82 matching recall record(s), most recent 2026-04-06 (Open, Classified, confidence medium). Reason: Products from the affected device lots were labeled with expiration dates that exceed the true shelf life.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10027477": {
       "report_key": "10027477",
@@ -2295,7 +2295,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: CUSTOMER WAS HOSPITALIZED WITH KETOACIDOSIS. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: CUSTOMER WAS HOSPITALIZED WITH KETOACIDOSIS. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2390,7 +2390,7 @@
           "reason": "similar narrative"
         }
       ],
-      "handover": "QA handover - report 10027477\nDevice: 640G INSULIN PUMP MMT-1711K\nSubmitter event type: Malfunction | received 2020-05-06\n\nFailure mode: Missing retainer ring leading to ketoacidosis and hospitalization\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Customer was hospitalized with ketoacidosis after the insulin pump's retainer ring was found to be missing.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"CUSTOMER WAS HOSPITALIZED WITH KETOACIDOSIS.\"\nGuardrails: safety override raised urgency\nRecall check: 1 matching recall record(s), most recent 2024-10-03 (Open, Classified, confidence high). Reason: Insulin pumps that have been dropped, bumped, or experienced physical impact may have damage to internal electrical components, which may cause reduced pump battery life. Since the defect reduces the battery life overall, it shortens the time between low battery alarms and increases the frequency with which the user must insert a new battery. Further, the defect may also deliver the low battery alarm when there is significantly less time before the battery completely runs out, from the expected up to 10-hour buffer the low alert is supposed to signal, leading to device powering down and stopping insulin delivery unexpectedly. Per the firm, a subset of pumps with the defect showed the low alert alarm was delivered ~2.5 hours before the device shut off, however, patient reports indicate the time could be even shorter. Replacing the battery will not resolve this issue and the short battery life and the truncated low battery alert lead time will continue to occur. Early battery depletion could result in power loss and insulin delivery could be interrupted, resulting in under delivery of insulin potentially leading to hyperglycemia and/or DKA.\nSimilar cached events: 7\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10027477\nDevice: 640G INSULIN PUMP MMT-1711K\nSubmitter event type: Malfunction | received 2020-05-06\n\nFailure mode: Missing retainer ring leading to ketoacidosis and hospitalization\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Customer was hospitalized with ketoacidosis after the insulin pump's retainer ring was found to be missing.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"CUSTOMER WAS HOSPITALIZED WITH KETOACIDOSIS.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 1 matching recall record(s), most recent 2024-10-03 (Open, Classified, confidence high). Reason: Insulin pumps that have been dropped, bumped, or experienced physical impact may have damage to internal electrical components, which may cause reduced pump battery life. Since the defect reduces the battery life overall, it shortens the time between low battery alarms and increases the frequency with which the user must insert a new battery. Further, the defect may also deliver the low battery alarm when there is significantly less time before the battery completely runs out, from the expected up to 10-hour buffer the low alert is supposed to signal, leading to device powering down and stopping insulin delivery unexpectedly. Per the firm, a subset of pumps with the defect showed the low alert alarm was delivered ~2.5 hours before the device shut off, however, patient reports indicate the time could be even shorter. Replacing the battery will not resolve this issue and the short battery life and the truncated low battery alert lead time will continue to occur. Early battery depletion could result in power loss and insulin delivery could be interrupted, resulting in under delivery of insulin potentially leading to hyperglycemia and/or DKA.\nSimilar cached events: 7\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "1000021": {
       "report_key": "1000021",
@@ -2508,7 +2508,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: USER REPORTEDLY BURNED HIS HEAD, FACE, AND ARMS AS THE RESULT OF SMOKING, WHILE USING MFR'S CONCENTRATOR; USER WAS TRANSPORTED TO A HOSP REPORTEDLY HAD DIFFICULTIES BREATHING; PATIENT EXPIRED DUE TO RESPIRATORY PROBLEMS SECONDARY TO INCIDENT INVOLVING BURNS. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: USER REPORTEDLY BURNED HIS HEAD, FACE, AND ARMS AS THE RESULT OF SMOKING, WHILE USING MFR'S CONCENTRATOR; USER WAS TRANSPORTED TO A HOSP REPORTEDLY HAD DIFFICULTIES BREATHING; PATIENT EXPIRED DUE TO RESPIRATORY PROBLEMS SECONDARY TO INCIDENT INVOLVING BURNS. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2539,7 +2539,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 1000021\nDevice: INVACARE OXYGEN CONCENTRATORS\nSubmitter event type: Death | received 2008-02-14\n\nFailure mode: Patient smoking while using oxygen concentrator resulting in fire and burns\nRoot cause category: User_Setup_Error\nClinical harm: Yes - The patient attempted to light a cigarette while using the oxygen concentrator, resulting in burns to the head, face, and arms. The patient experienced breathing difficulties, was transported to a hospital, and expired four days later due to respiratory problems secondary to the burns.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"USER REPORTEDLY BURNED HIS HEAD, FACE, AND ARMS AS THE RESULT OF SMOKING, WHILE USING MFR'S CONCENTRATOR. USER WAS TRANSPORTED TO A HOSP REPORTEDLY HAD DIFFICULTIES BREATHING. PATIENT EXPIRED DUE TO RESPIRATORY PROBLEMS SECONDARY TO INCIDENT INVOLVING BURNS.\"\nGuardrails: safety override raised urgency\nRecall check: 44 matching recall record(s), most recent 2026-04-15 (Open, Classified, confidence medium). Reason: Devices which did not meet internal quality specifications were inadvertently distributed.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 1000021\nDevice: INVACARE OXYGEN CONCENTRATORS\nSubmitter event type: Death | received 2008-02-14\n\nFailure mode: Patient smoking while using oxygen concentrator resulting in fire and burns\nRoot cause category: User_Setup_Error\nClinical harm: Yes - The patient attempted to light a cigarette while using the oxygen concentrator, resulting in burns to the head, face, and arms. The patient experienced breathing difficulties, was transported to a hospital, and expired four days later due to respiratory problems secondary to the burns.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"USER REPORTEDLY BURNED HIS HEAD, FACE, AND ARMS AS THE RESULT OF SMOKING, WHILE USING MFR'S CONCENTRATOR. USER WAS TRANSPORTED TO A HOSP REPORTEDLY HAD DIFFICULTIES BREATHING. PATIENT EXPIRED DUE TO RESPIRATORY PROBLEMS SECONDARY TO INCIDENT INVOLVING BURNS.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 44 matching recall record(s), most recent 2026-04-15 (Open, Classified, confidence medium). Reason: Devices which did not meet internal quality specifications were inadvertently distributed.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10000881": {
       "report_key": "10000881",
@@ -2664,7 +2664,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEGAN EXPERIENCING ABDOMINAL DISCOMFORT; SHOWED FREE AIR IN THE ABDOMEN; AFTER TREATMENT, NO PULSE WAS DETECTED AND PATIENT WAS PRONOUNCED DECEASED; THE CAUSE OF DEATH WAS CARDIAC ARREST. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PATIENT BEGAN EXPERIENCING ABDOMINAL DISCOMFORT; SHOWED FREE AIR IN THE ABDOMEN; AFTER TREATMENT, NO PULSE WAS DETECTED AND PATIENT WAS PRONOUNCED DECEASED; THE CAUSE OF DEATH WAS CARDIAC ARREST. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2695,7 +2695,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10000881\nDevice: MIC PERCUTANEOUS ENDOSCOPIC GASTROSTOMY PEG KIT WITH ENFIT CONNECTORS - 20 FR\nSubmitter event type: Death | received 2020-04-27\n\nFailure mode: Patient experienced abdominal discomfort and free air in the abdomen following PEG tube placement, leading to cardiac arrest and death.\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced abdominal discomfort, free air in the abdomen, cardiac arrest, and death following PEG tube placement.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE CAUSE OF DEATH WAS CARDIAC ARREST, AND IT IS UNKNOWN IF THE INCIDENT WAS RELATED TO THE PEG TUBE.\"\nGuardrails: safety override raised urgency\nRecall check: 268 matching recall record(s), most recent 2025-11-13 (Completed, confidence medium). Reason: The nasal feeding tube may be occluded\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10000881\nDevice: MIC PERCUTANEOUS ENDOSCOPIC GASTROSTOMY PEG KIT WITH ENFIT CONNECTORS - 20 FR\nSubmitter event type: Death | received 2020-04-27\n\nFailure mode: Patient experienced abdominal discomfort and free air in the abdomen following PEG tube placement, leading to cardiac arrest and death.\nRoot cause category: INSUFFICIENT_DATA\nClinical harm: Yes - The patient experienced abdominal discomfort, free air in the abdomen, cardiac arrest, and death following PEG tube placement.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"THE CAUSE OF DEATH WAS CARDIAC ARREST, AND IT IS UNKNOWN IF THE INCIDENT WAS RELATED TO THE PEG TUBE.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 268 matching recall record(s), most recent 2025-11-13 (Completed, confidence medium). Reason: The nasal feeding tube may be occluded\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "1003472": {
       "report_key": "1003472",
@@ -2807,7 +2807,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PT WAS TREATED WITH AN UNK AMOUNT OF ORAL GLUCOSE PRIOR TO LAB TEST; NOT BASED ON THE METER RESULT.; PT WAS HOSPITALIZED FOR 3-4 HRS AND RELEASED LATER THAT EVENING.. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: PT WAS TREATED WITH AN UNK AMOUNT OF ORAL GLUCOSE PRIOR TO LAB TEST; NOT BASED ON THE METER RESULT.; PT WAS HOSPITALIZED FOR 3-4 HRS AND RELEASED LATER THAT EVENING.. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2838,7 +2838,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 1003472\nDevice: ACCU-CHEK COMFORT CURVE TEST STRIPS\nSubmitter event type: Malfunction | received 2008-02-21\n\nFailure mode: Discrepant high glucose reading compared to lab resulting in unnecessary treatment and hospitalization\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Patient received oral glucose and was hospitalized for 3-4 hours before being released.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"PT WAS HOSPITALIZED FOR 3-4 HRS AND RELEASED LATER THAT EVENING.\"\nGuardrails: safety override raised urgency\nRecall check: 51 matching recall record(s), most recent 2021-07-28 (Open, Classified, confidence medium). Reason: Test strip vials may open while inside sealed cartons during shipment. An open vial might expose the test strips to humidity, which might damage the strips and result in inaccurate results, potentially leading to inappropriate therapy decisions and adverse health consequences.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 1003472\nDevice: ACCU-CHEK COMFORT CURVE TEST STRIPS\nSubmitter event type: Malfunction | received 2008-02-21\n\nFailure mode: Discrepant high glucose reading compared to lab resulting in unnecessary treatment and hospitalization\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Patient received oral glucose and was hospitalized for 3-4 hours before being released.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"PT WAS HOSPITALIZED FOR 3-4 HRS AND RELEASED LATER THAT EVENING.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 51 matching recall record(s), most recent 2021-07-28 (Open, Classified, confidence medium). Reason: Test strip vials may open while inside sealed cartons during shipment. An open vial might expose the test strips to humidity, which might damage the strips and result in inaccurate results, potentially leading to inappropriate therapy decisions and adverse health consequences.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     },
     "10": {
       "report_key": "10",
@@ -2951,7 +2951,7 @@
           {
             "step": "risk_signal_override",
             "outcome": "RISK_SIGNAL_OVERRIDE_TRIGGERED",
-            "detail": "Model-proposed risk signals were verified verbatim against the narrative: RESIDENT WAS LYING ON THE FLOOR WITH LEFT ARM STUCK BETWEEN THE MATRESS FRAME AND SIDERAIL; RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM. The keyword override already raised urgency, so it was not changed. The override is additive only."
+            "detail": "Model-proposed risk signals were verified verbatim against the narrative: RESIDENT WAS LYING ON THE FLOOR WITH LEFT ARM STUCK BETWEEN THE MATRESS FRAME AND SIDERAIL; RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM. The keyword override already found the case urgent, so urgency was not changed. The override is additive only."
           },
           {
             "step": "pii_redaction",
@@ -2982,7 +2982,7 @@
       },
       "recall_error": null,
       "similar": [],
-      "handover": "QA handover - report 10\nDevice: MANUAL HOSPITAL BED\nSubmitter event type: Injury | received 1992-03-10\n\nFailure mode: Patient entrapment and fall through siderail\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Resident fell out of bed with their left arm stuck between the mattress frame and siderail, resulting in hospital treatment for a broken arm.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM.\"\nGuardrails: safety override raised urgency\nRecall check: 9 matching recall record(s), most recent 2026-11-25 (Open, Classified, confidence medium). Reason: All beds and their associated pendants, accessories, replacement parts, and bed-containing order packages are being removed from the market. This is related to previously identified issues: 1. electrical system safety risks that may result in fire, and 2. entrapment risk from the use of any bed accessories.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
+      "handover": "QA handover - report 10\nDevice: MANUAL HOSPITAL BED\nSubmitter event type: Injury | received 1992-03-10\n\nFailure mode: Patient entrapment and fall through siderail\nRoot cause category: Hardware_Software_Defect\nClinical harm: Yes - Resident fell out of bed with their left arm stuck between the mattress frame and siderail, resulting in hospital treatment for a broken arm.\nRecommended urgency: Urgent_Vigilance_Escalation\nRouted to: Clinical_Safety\nEvidence (verbatim verified): \"RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM.\"\nGuardrails: safety override confirmed urgency was already at maximum\nRecall check: 9 matching recall record(s), most recent 2026-11-25 (Open, Classified, confidence medium). Reason: All beds and their associated pendants, accessories, replacement parts, and bed-containing order packages are being removed from the market. This is related to previously identified issues: 1. electrical system safety risks that may result in fire, and 2. entrapment risk from the use of any bed accessories.\nSimilar cached events: 0\n\nSTATUS: PENDING_QA_SPECIALIST_APPROVAL - no submission has been made."
     }
   }
 }

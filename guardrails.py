@@ -675,7 +675,10 @@ def build_handover_summary(
         lines.append("Evidence: quote could NOT be verified - human review required before use.")
     guardrail_bits = []
     if result.safety_override_triggered:
-        guardrail_bits.append("safety override raised urgency")
+        if result.urgency_raised:
+            guardrail_bits.append("safety override raised urgency")
+        else:
+            guardrail_bits.append("safety override confirmed urgency was already at maximum")
     if result.abstained:
         guardrail_bits.append("abstained for insufficient data")
     if not result.grounding_passed:

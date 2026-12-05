@@ -464,3 +464,27 @@ class TestHandoverSummary:
         result = apply_guardrails(record, extraction)
         summary = build_handover_summary(record, result)
         assert "Clinical harm: Yes - Broken arm requiring hospital treatment." in summary
+
+    def test_handover_claims_raised_urgency_when_override_changes_it(self):
+        record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")
+        extraction = make_extraction(
+            evidence_quote="RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM",
+            recommended_urgency="Routine_Log",
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.urgency_raised is True
+        summary = build_handover_summary(record, result)
+        assert "safety override raised urgency" in summary
+
+    def test_handover_does_not_claim_raise_when_already_at_maximum(self):
+        record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")
+        extraction = make_extraction(
+            evidence_quote="RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM",
+            recommended_urgency="Urgent_Vigilance_Escalation",
+        )
+        result = apply_guardrails(record, extraction)
+        assert result.safety_override_triggered is True
+        assert result.urgency_raised is False
+        summary = build_handover_summary(record, result)
+        assert "safety override raised urgency" not in summary
+        assert "already at maximum" in summary

@@ -298,7 +298,7 @@ Latest generated run (19 cached reports, Gemini):
 | Clinical-harm recall | 100% |
 | Safety overrides (net fired) | 14 |
 | Safety-override cases caught | 10 / 10 expected |
-| Urgency actually raised by override | 2 |
+| Urgency actually raised by override | 1 |
 | Reports with a grounded model risk signal | 14 (22 signals) |
 | Ungrounded model risk signals | 0 |
 | Correct abstentions | 2 |

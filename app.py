@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from agent import LLMConfigurationError, LLMExtractionError
 from analytics import payload_to_row, summarise_payloads
 from data_loader import fetch_live_event, load_sample_events
-from guardrails import PENDING_STATUS
+from guardrails import PENDING_STATUS, GuardrailResult
 from pipeline import payload_from_dict, run_pipeline
 
 ROOT = Path(__file__).resolve().parent
@@ -167,15 +167,24 @@ def highlight_quote(text: str, quote: str) -> str:
     return (before + "<mark>" + marked + "</mark>" + after).replace("\n", "<br>")
 
 
-def guardrail_banner(flags: list[str]) -> None:
+def guardrail_banner(guardrail: GuardrailResult) -> None:
+    flags = guardrail.flags
     if "HALLUCINATION_WARNING" in flags:
         st.error(
             "HALLUCINATION WARNING — the evidence quote could not be verified against the "
             "source narrative. Human review is mandatory before this summary is used."
         )
-    elif "SAFETY_OVERRIDE_TRIGGERED" in flags or "INSUFFICIENT_DATA_ABSTENTION" in flags:
+    elif guardrail.safety_override_triggered or guardrail.abstained:
+        reasons = []
+        if guardrail.safety_override_triggered:
+            if guardrail.urgency_raised:
+                reasons.append("urgency was raised by the safety override")
+            else:
+                reasons.append("the safety override confirmed urgency was already at maximum")
+        if guardrail.abstained:
+            reasons.append("the agent abstained for insufficient data")
         st.warning(
-            "SAFETY GUARDRAIL TRIGGERED — urgency was raised and/or the agent abstained. "
+            "SAFETY GUARDRAIL TRIGGERED — " + " and ".join(reasons) + ". "
             "A QA specialist must review the flagged reason below."
         )
     else:
@@ -287,7 +296,7 @@ def render_similar(similar: list[dict[str, Any]]) -> None:
 def render_result(record: dict[str, Any], payload: dict[str, Any], source_label: str) -> None:
     guardrail = payload["guardrails"]
     st.caption(f"Result source: {source_label}")
-    guardrail_banner(guardrail.flags)
+    guardrail_banner(guardrail)
 
     left, right = st.columns([1, 1], gap="large")
     with left:

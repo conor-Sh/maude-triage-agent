@@ -23,7 +23,7 @@
       "true_negative": 5
     },
     "safety_override_count": 14,
-    "safety_override_urgency_raised_count": 2,
+    "safety_override_urgency_raised_count": 1,
     "safety_override_expected_count": 10,
     "safety_override_caught_expected_count": 10,
     "abstention_count": 2,
@@ -250,7 +250,7 @@
       "final_urgency": "Urgent_Vigilance_Escalation",
       "grounding_passed": true,
       "safety_override": true,
-      "urgency_raised": true,
+      "urgency_raised": false,
       "grounded_risk_signals": [
         "PATIENT WAS TAKEN BACK FOR INSTABILITY."
       ],
