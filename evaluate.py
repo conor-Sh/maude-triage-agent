@@ -166,8 +166,8 @@ def evaluate(*, limit: int | None = None, sleep: float = 0.2) -> dict[str, Any]:
                 "harm_match": (
                     None if actual_harm is None else bool(predicted_harm) == bool(actual_harm)
                 ),
-                "failure_mode": guardrail.final_extraction.failure_mode,
-                "root_cause": guardrail.final_extraction.root_cause_category,
+                "failure_mode": guardrail.display_extraction.get("failure_mode", ""),
+                "root_cause": guardrail.display_extraction.get("root_cause_category", ""),
                 "final_urgency": guardrail.final_urgency,
                 "grounding_passed": guardrail.grounding_passed,
                 "safety_override": guardrail.safety_override_triggered,
