@@ -535,12 +535,13 @@ override has a second, model-assisted layer that stays fully auditable:
   false positives, and the floor keeps its own negation and `burn-in` handling as
   an independent backstop.
 - **Fail-safe negation semantics.** The model-signal layer treats every
-  verbatim-grounded proposal as genuine, so a proposed denial can over-escalate;
-  this rare false alarm is accepted because a human always reviews the handover and
-  a missed harm is worse. The keyword floor keeps the simpler same-clause negation
-  (a specific finding expressed as an absence escalates; a clear denial of generic
-  harm is suppressed) and can still miss a genuine finding hidden in a comma list.
-  Both layers prefer over-escalation over missing harm.
+  verbatim-grounded proposal as genuine, so a proposed denial can over-escalate and
+  a specific finding expressed as an absence (such as "no pulse was detected")
+  still escalates; this rare false alarm is accepted because a human always reviews
+  the handover and a missed harm is worse. The keyword floor keeps the simpler
+  same-clause negation: it suppresses a listed term that is directly negated (such
+  as "no fracture") and can still miss a genuine finding hidden in a comma list.
+  The model-signal layer therefore prefers over-escalation over missing harm.
 - **Tests and data.** Guardrail tests cover grounded escalation, ungrounded
   flagging, the real "SENT TO HOSPITAL ... BROKEN ARM" injury case, the fatal
   "NO PULSE WAS DETECTED" and "no fever but developed a severe infection" cases,
