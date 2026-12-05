@@ -413,7 +413,7 @@ class TestRiskSignals:
             entry["outcome"] == "UNGROUNDED_RISK_SIGNAL" for entry in result.audit_log
         )
 
-    def test_negated_risk_signal_is_suppressed_not_escalated(self):
+    def test_proposed_denial_signal_escalates_fail_safe(self):
         narrative = (
             "The customer reported that the insulin pump reservoir was damaged during "
             "insertion. The patient was not hospitalized and no injury was reported. "
@@ -428,18 +428,12 @@ class TestRiskSignals:
             risk_signals=["hospitalized"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
-        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
-        suppressed = next(
-            entry
-            for entry in result.audit_log
-            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
-        )
-        assert "hospitalized" in suppressed["detail"]
+        assert result.grounded_risk_signals == ["hospitalized"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
+        assert "SAFETY_OVERRIDE_TRIGGERED" in result.flags
 
-    def test_burn_in_risk_signal_is_suppressed_not_escalated(self):
+    def test_grounded_burn_in_model_signal_escalates_fail_safe(self):
         narrative = (
             "The customer reported that the display showed burn-in artifacts after "
             "extended use of the insulin pump. The device was returned to the "
@@ -453,18 +447,11 @@ class TestRiskSignals:
             risk_signals=["burn-in artifacts"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
-        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
-        suppressed = next(
-            entry
-            for entry in result.audit_log
-            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
-        )
-        assert "burn-in artifacts" in suppressed["detail"]
+        assert result.grounded_risk_signals == ["burn-in artifacts"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
-    def test_negated_non_keyword_risk_signal_is_suppressed_not_escalated(self):
+    def test_proposed_non_keyword_denial_signal_escalates_fail_safe(self):
         narrative = (
             "The pump occlusion alarm sounded during use. The patient denies pain "
             "and no injury was reported. The device was returned to the manufacturer "
@@ -477,28 +464,20 @@ class TestRiskSignals:
             risk_signals=["injury"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
-        assert "SAFETY_OVERRIDE_TRIGGERED" not in result.flags
-        suppressed = next(
-            entry
-            for entry in result.audit_log
-            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
-        )
-        assert "injury" in suppressed["detail"]
+        assert result.grounded_risk_signals == ["injury"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
-    def test_verify_risk_signals_splits_grounded_ungrounded_and_suppressed(self):
+    def test_verify_risk_signals_splits_grounded_and_ungrounded(self):
         narrative = (
             "The patient was not hospitalized after the event, but the device "
             "caught fire in the clinic."
         )
-        grounded, ungrounded, suppressed = verify_risk_signals(
+        grounded, ungrounded = verify_risk_signals(
             ["caught fire", "the battery exploded", "not hospitalized"], narrative
         )
-        assert grounded == ["caught fire"]
+        assert grounded == ["caught fire", "not hospitalized"]
         assert ungrounded == ["the battery exploded"]
-        assert suppressed == ["not hospitalized"]
 
     def test_no_pulse_detected_signal_escalates(self):
         narrative = (
@@ -554,7 +533,7 @@ class TestRiskSignals:
         assert result.safety_override_triggered is True
         assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
-    def test_post_negation_reporting_is_suppressed(self):
+    def test_post_negation_reporting_escalates_fail_safe(self):
         narrative = (
             "The pump occlusion alarm sounded during use and injury was not reported "
             "by the patient. The device was returned to the manufacturer for "
@@ -567,17 +546,11 @@ class TestRiskSignals:
             risk_signals=["injury"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
-        suppressed = next(
-            entry
-            for entry in result.audit_log
-            if entry["outcome"] == "SUPPRESSED_RISK_SIGNAL"
-        )
-        assert "injury" in suppressed["detail"]
+        assert result.grounded_risk_signals == ["injury"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
-    def test_denied_non_keyword_harm_beyond_thirty_char_window_is_suppressed(self):
+    def test_denied_non_keyword_harm_escalates_fail_safe(self):
         narrative = (
             "The patient did not have any fever, chills, or infection according "
             "to the discharge notes. The device was returned for analysis and the "
@@ -590,11 +563,11 @@ class TestRiskSignals:
             risk_signals=["infection"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
+        assert result.grounded_risk_signals == ["infection"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
-    def test_generic_harm_denial_signal_is_suppressed(self):
+    def test_generic_harm_denial_signal_escalates_fail_safe(self):
         narrative = (
             "The pump occlusion alarm sounded during use and no injury was "
             "reported by the patient. The device was returned to the manufacturer "
@@ -607,9 +580,9 @@ class TestRiskSignals:
             risk_signals=["no injury was reported"],
         )
         result = apply_guardrails(record, extraction)
-        assert result.grounded_risk_signals == []
-        assert result.safety_override_triggered is False
-        assert result.final_urgency == "Routine_Log"
+        assert result.grounded_risk_signals == ["no injury was reported"]
+        assert result.safety_override_triggered is True
+        assert result.final_urgency == "Urgent_Vigilance_Escalation"
 
     def test_generic_harm_denial_with_contrastive_finding_still_escalates(self):
         narrative = (

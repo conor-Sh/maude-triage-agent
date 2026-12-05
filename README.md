@@ -201,14 +201,15 @@ deterministic check always *decides*:
   failure with harm, and similar). The model is told not to paraphrase.
 - **Deterministic verification decides.** Every proposed signal is checked against
   the narrative with the same case-insensitive, whitespace-normalised comparison
-  used for `evidence_quote`, then run through the same negation and `burn-in`
-  filters as the keyword floor. Only verbatim-grounded, non-negated, non-burn-in
-  signals may escalate.
+  used for `evidence_quote`. Any verbatim-grounded signal escalates. This is a
+  deliberate fail-safe: the model is instructed to propose only genuine harm
+  phrases, and model signals are not run through a negation filter because that
+  filter can suppress real harm such as "no pulse was detected".
 - **The override is additive only.** A grounded signal raises urgency to
   `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
   signals in the audit log. It can never lower urgency. Ungrounded signals do not
-  escalate; they are flagged `UNGROUNDED_RISK_SIGNAL` and logged. Negated and
-  burn-in signals are logged as `SUPPRESSED_RISK_SIGNAL` and never escalate.
+  escalate; they are flagged `UNGROUNDED_RISK_SIGNAL` and logged. The keyword floor
+  described below still filters negation and `burn-in` false positives independently.
 - **A keyword floor runs in parallel.** Independently of the model, the guardrail
   scans `event_type` and the raw text for high-risk terms: hospitalized/
   hospitalised, hospitalisation, sent/taken to hospital, hospital visit, emergency
@@ -224,16 +225,16 @@ handling recognises phrases such as "patient was not hospitalized," and `burn-in
 is filtered as a known false positive.
 
 **Documented limits and fail-safe trade-off.** Both layers can miss harms described
-in unusual phrasing, the negation window is deliberately simple, and the keyword
-floor can still produce false positives (for example a hospitalisation the narrative
-explicitly attributes to an unrelated cause). The filter is tuned so that a specific
-finding expressed as an absence ("no pulse was detected", "pronounced deceased") is
-treated as genuine harm and escalates, while an explicit same-clause denial of
-generic harm ("no injury was reported", "not hospitalized") is suppressed. When the
-wording is ambiguous it prefers over-escalation over missing harm, so expect some
-false alarms. The model-proposed signals are only trustworthy because they are
-verified verbatim, and the list is not a substitute for clinical judgement. That is
-why the result is a handover, not a decision.
+in unusual phrasing. The keyword floor keeps a deliberately simple negation window
+that can suppress a genuine finding hidden in a comma list, and it can still produce
+false positives (for example a hospitalisation the narrative explicitly attributes to
+an unrelated cause). The model-signal layer avoids that negation trap by treating
+every verbatim-grounded proposal as genuine, so a proposed denial can over-escalate;
+this rare false alarm is accepted because a human always reviews the handover and a
+missed harm is worse. In both layers the wording prefers over-escalation over
+missing harm, so expect some false alarms. The model-proposed signals are only
+trustworthy because they are verified verbatim, and the list is not a substitute for
+clinical judgement. That is why the result is a handover, not a decision.
 
 ### 4. PII / GDPR redaction
 

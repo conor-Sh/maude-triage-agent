@@ -128,11 +128,6 @@ NEGATION_CUES: tuple[str, ...] = (
     "ruled out ",
 )
 
-CONTRASTIVE_BOUNDARY_RE = re.compile(
-    r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while)\b",
-    re.IGNORECASE,
-)
-
 CLAUSE_BOUNDARY_RE = re.compile(
     r"[.;\n]|\b(?:but|however|although|though|yet|whereas|while|and|which|who|where)\b",
     re.IGNORECASE,
@@ -141,18 +136,6 @@ CLAUSE_BOUNDARY_RE = re.compile(
 DENIAL_AFTER_RE = re.compile(
     r"^\s*(?:was|were|is|are|has been|have been|had been)\s+(?:not|never)\s+"
     r"(?:reported|noted|documented|recorded|mentioned)\b",
-    re.IGNORECASE,
-)
-
-GENERIC_HARM_DENIAL_RE = re.compile(
-    r"^\s*(?:the\s+)?(?:patient\s+)?(?:"
-    r"(?:no|without|denies?|denied|negative for|ruled out)\s+"
-    r"(?:any\s+|evidence\s+of\s+)?(?:injur(?:y|ies)|harm)"
-    r"(?:\s+(?:was|were|is|are|has been|have been|had been)\s+"
-    r"(?:reported|noted|documented|recorded|mentioned))?"
-    r"|(?:injur(?:y|ies)|harm)\s+(?:was|were|is|are|has been|have been|had been)\s+"
-    r"(?:not|never)\s+(?:reported|noted|documented|recorded|mentioned)"
-    r")(?:\s+(?:by\b.*)?)?$",
     re.IGNORECASE,
 )
 
@@ -212,21 +195,20 @@ def check_grounding(evidence_quote: str, narrative: str) -> bool:
 
 def verify_risk_signals(
     risk_signals: list[str] | None, narrative: str
-) -> tuple[list[str], list[str], list[str]]:
-    """Split model-proposed risk signals into grounded, ungrounded, and suppressed.
+) -> tuple[list[str], list[str]]:
+    """Split model-proposed risk signals into verbatim-grounded and ungrounded.
 
     Each proposed signal is checked against the narrative using the same
     case-insensitive, whitespace-normalised verbatim comparison as the evidence
-    quote. A verbatim match is only grounded when it is not negated and not a
-    known burn-in false positive; otherwise it is suppressed. Grounded signals
-    are candidates for the additive safety override; ungrounded and suppressed
-    signals must never escalate urgency.
+    quote. This layer is deliberately fail-safe: any verbatim-grounded signal is
+    treated as genuine and may escalate urgency, while an ungrounded signal is
+    flagged and must never escalate. Negation is handled only by the independent
+    keyword floor; the model is instructed to propose genuine harm phrases rather
+    than denials, because a fragile negation filter here creates false negatives.
     """
     grounded: list[str] = []
     ungrounded: list[str] = []
-    suppressed: list[str] = []
     seen: set[str] = set()
-    normalised_narrative = normalize_for_grounding(narrative)
     for signal in risk_signals or []:
         value = (signal or "").strip()
         if not value:
@@ -235,71 +217,16 @@ def verify_risk_signals(
         if normalised in seen:
             continue
         seen.add(normalised)
-        if not check_grounding(value, narrative):
-            ungrounded.append(value)
-            continue
-        occurrence = normalised_narrative.find(normalised)
-        escalates = False
-        while occurrence != -1:
-            if not _signal_occurrence_is_suppressed(
-                normalised_narrative, occurrence, normalised
-            ):
-                escalates = True
-                break
-            occurrence = normalised_narrative.find(normalised, occurrence + 1)
-        if escalates:
+        if check_grounding(value, narrative):
             grounded.append(value)
         else:
-            suppressed.append(value)
-    return grounded, ungrounded, suppressed
-
-
-def _signal_occurrence_is_suppressed(narrative: str, start: int, signal: str) -> bool:
-    """True when the matched phrase is negated or a known burn-in false positive."""
-    signal_lower = signal.lower()
-    found_harm_term = False
-    for term in HIGH_RISK_TERMS:
-        pattern = re.compile(r"\b" + re.escape(term) + r"\b")
-        for match in pattern.finditer(signal_lower):
-            found_harm_term = True
-            term_start = start + match.start()
-            term_end = start + match.end()
-            if _is_negated(narrative, term_start, term_end):
-                continue
-            if _is_burn_in_false_positive(narrative, term_start, term):
-                continue
-            return False
-    if found_harm_term:
-        return not _has_contrastive_finding(signal_lower)
-    return _signal_is_negated(narrative, start, start + len(signal_lower))
-
-
-def _has_contrastive_finding(signal: str) -> bool:
-    """True when a contrastive clause in the signal is itself a genuine finding."""
-    clauses = CONTRASTIVE_BOUNDARY_RE.split(signal)
-    if len(clauses) < 2:
-        return False
-    for clause in clauses[1:]:
-        if not clause.strip():
-            continue
-        if not any(cue in clause for cue in NEGATION_CUES):
-            return True
-    return False
+            ungrounded.append(value)
+    return grounded, ungrounded
 
 
 def _last_clause(window: str) -> str:
     """Return the current clause, discarding anything before a contrastive boundary."""
     return CLAUSE_BOUNDARY_RE.split(window)[-1]
-
-
-def _signal_is_negated(narrative: str, start: int, end: int) -> bool:
-    """Negation check for grounded signals without a keyword-floor harm term."""
-    clause = _last_clause(narrative[max(0, start - 60) : start]).lower()
-    if any(cue in clause for cue in NEGATION_CUES):
-        return True
-    if GENERIC_HARM_DENIAL_RE.match(narrative[start:end]):
-        return True
-    return bool(DENIAL_AFTER_RE.match(narrative[end:]))
 
 
 def _is_negated(text: str, start: int, end: int | None = None) -> bool:
@@ -524,7 +451,6 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
     (
         grounded_risk_signals,
         ungrounded_risk_signals,
-        suppressed_risk_signals,
     ) = verify_risk_signals(risk_signals, narrative)
 
     safety_override = bool(safety_terms) or bool(grounded_risk_signals)
@@ -616,20 +542,6 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
                     "The model proposed risk signals that could not be verified verbatim "
                     "against the narrative and were therefore NOT escalated: "
                     + "; ".join(ungrounded_risk_signals)
-                ),
-            }
-        )
-
-    # 3d. Negated or burn-in signals are suppressed, audited, and never escalate
-    if suppressed_risk_signals:
-        audit.append(
-            {
-                "step": "risk_signal_suppression",
-                "outcome": "SUPPRESSED_RISK_SIGNAL",
-                "detail": (
-                    "The model proposed risk signals that appeared verbatim but were "
-                    "negated or burn-in false positives, so they were NOT escalated: "
-                    + "; ".join(suppressed_risk_signals)
                 ),
             }
         )

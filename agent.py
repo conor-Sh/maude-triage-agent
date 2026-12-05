@@ -175,9 +175,10 @@ Rules:
 - risk_signals is a list of EXACT verbatim substrings copied from the narrative that each indicate
   potential patient harm or a serious safety risk (injury, hospitalisation, emergency care, death,
   severe deterioration, implant failure with harm, and similar). Copy each signal character-for-character;
-  do not paraphrase, fix spelling, change punctuation, or wrap in quotation marks. Return an empty list
-  when the narrative contains no such signal. These are verified by a deterministic check later, so
-  accuracy matters more than completeness.
+  do not paraphrase, fix spelling, change punctuation, or wrap in quotation marks. List only genuine
+  harm or risk phrases; never list a denial or absence of harm (such as "no injury was reported" or
+  "patient denies pain"). Return an empty list when the narrative contains no such signal. These are
+  verified by a deterministic check later, so accuracy matters more than completeness.
 - recommended_urgency: Routine_Log for low-risk device faults; QA_Investigation for engineering or
   batch issues; Urgent_Vigilance_Escalation when patient harm or a serious public-health risk is reported.
 - routed_to: QA_Engineering for device faults; Regulatory_Vigilance for reportability/recall concerns;

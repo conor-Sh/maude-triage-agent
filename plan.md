@@ -513,29 +513,34 @@ override has a second, model-assisted layer that stays fully auditable:
   `risk_signals: list[str]`: zero or more EXACT verbatim substrings copied from
   the narrative that each indicate potential patient harm or a serious safety
   risk. `guardrails.py` verifies every entry against the narrative with the same
-  case-insensitive, whitespace-normalised comparison used for `evidence_quote`,
-  then applies the same negation and `burn-in` filters as the keyword floor.
-- **Additive only.** Any verbatim-grounded, non-negated, non-burn-in signal sets
-  urgency to `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and
-  records the signals in the audit log. It can never lower urgency.
+  case-insensitive, whitespace-normalised comparison used for `evidence_quote`.
+  The model is instructed to list only genuine harm phrases and never denials.
+- **Additive only.** Any verbatim-grounded signal sets urgency to
+  `Urgent_Vigilance_Escalation`, adds `SAFETY_OVERRIDE_TRIGGERED`, and records the
+  signals in the audit log. It can never lower urgency. Model signals are not run
+  through a negation filter: a fragile filter here suppresses real harm such as
+  "no pulse was detected", so a verbatim-grounded proposal always escalates.
 - **Ungrounded signals are flagged, not trusted.** A proposed signal that is not
   found verbatim is flagged `UNGROUNDED_RISK_SIGNAL` and logged, but must not
-  escalate. Negated and burn-in signals are logged as `SUPPRESSED_RISK_SIGNAL`
-  and must not escalate either.
+  escalate.
 - **Deterministic keyword floor remains.** `HIGH_RISK_TERMS` is expanded with
   phrases such as "sent to hospital", "taken to the emergency room", "hospital
   visit", "fracture", "broken arm/leg/wrist/hip", "surgery", "intensive care",
   "ICU", "life support", "amputation", "anaphylaxis", "stroke", "cardiac arrest",
   "respiratory arrest", "hemorrhage"/"haemorrhage", "transfusion", and "permanent
   injury". Specific phrases are preferred over a bare "broken" to avoid device
-  false positives, and negation handling is preserved.
-- **Fail-safe negation semantics.** A specific finding expressed as an absence
-  ("no pulse was detected", "pronounced deceased") is genuine harm and escalates.
-  Only a clear same-clause denial of generic harm ("no injury", "no harm",
-  "not hospitalized", "injury was not reported") is suppressed, honoring
-  contrastive boundaries; ambiguous wording prefers over-escalation over missing
-  harm.
+  false positives, and the floor keeps its own negation and `burn-in` handling as
+  an independent backstop.
+- **Fail-safe negation semantics.** The model-signal layer treats every
+  verbatim-grounded proposal as genuine, so a proposed denial can over-escalate;
+  this rare false alarm is accepted because a human always reviews the handover and
+  a missed harm is worse. The keyword floor keeps the simpler same-clause negation
+  (a specific finding expressed as an absence escalates; a clear denial of generic
+  harm is suppressed) and can still miss a genuine finding hidden in a comma list.
+  Both layers prefer over-escalation over missing harm.
 - **Tests and data.** Guardrail tests cover grounded escalation, ungrounded
-  flagging, the real "SENT TO HOSPITAL ... BROKEN ARM" injury case, and the
-  expansion/negation cases. `data/demo_results.json` and `data/eval_results.json`
-  are regenerated with the new schema.
+  flagging, the real "SENT TO HOSPITAL ... BROKEN ARM" injury case, the fatal
+  "NO PULSE WAS DETECTED" and "no fever but developed a severe infection" cases,
+  the fail-safe escalation of a proposed denial, and the keyword-floor negation
+  cases. `data/demo_results.json` and `data/eval_results.json` are regenerated with
+  the new schema.
