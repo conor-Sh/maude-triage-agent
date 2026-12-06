@@ -26,7 +26,11 @@ pretend production system. The Streamlit app serves committed precomputed result
 makes no model calls, and needs no API key. The live pipeline modules remain in the
 repo as evidence behind the snapshot.
 
-![Triage view](docs/screenshots/triage.png)
+![Triage view showing source-vs-model provenance cards, a correction callout, and the safety-rule card](docs/screenshots/triage.png)
+
+*Triage view: the **From report**, **Model**, and **Safety rule** cards separate the
+submitter's record from the model's assessment and any deterministic rule change;
+the correction callout names what the model changed.*
 
 > **Decision support, not a medical device.** This tool does not diagnose, treat, or
 > submit a regulatory report. A qualified human always makes the final call.
