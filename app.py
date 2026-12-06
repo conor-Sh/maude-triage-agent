@@ -439,7 +439,7 @@ def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
             safety_rows.append(
                 ("Urgency", f"\u2192 {humanize(guardrail.final_urgency)}")
             )
-        if triage.get("routed_to"):
+        if triage.get("routed_to") and triage.get("routed_to") != model.routed_to:
             safety_rows.append(
                 ("Abstention reroute", f"Routed to {humanize(triage.get('routed_to'))}")
             )

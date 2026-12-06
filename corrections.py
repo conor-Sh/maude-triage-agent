@@ -24,10 +24,13 @@ MALFUNCTION_ROOT_CAUSES = {
 _REASON_TEXT = {
     "clinical_harm": "the model found clinical harm",
     "routing": "routed to Clinical Safety",
-    "root_cause": "reassigned the root cause to User Setup Error",
     "harm_missed": "the model found no clinical harm",
     "urgency_under": "rated it below Urgent",
 }
+
+
+def _humanize(value: str | None) -> str:
+    return (value or "an unstated cause").replace("_", " ")
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,7 @@ class Correction:
 
     source_event_type: str
     reasons: tuple[str, ...]
+    root_cause: str | None = None
 
     @property
     def is_correction(self) -> bool:
@@ -46,7 +50,14 @@ class Correction:
         if not self.reasons:
             return ""
         source = self.source_event_type or "an unlabelled event"
-        phrases = [_REASON_TEXT[reason] for reason in self.reasons]
+        phrases = [
+            (
+                f"reassigned the root cause to {_humanize(self.root_cause)}"
+                if reason == "root_cause"
+                else _REASON_TEXT[reason]
+            )
+            for reason in self.reasons
+        ]
         return f"Filed as {source} - {join_phrases(phrases)}."
 
 
@@ -83,6 +94,7 @@ def detect_correction(
     urgent = model_urgency == URGENT
 
     reasons: list[str] = []
+    root_cause_reassigned: str | None = None
     if source == "Malfunction":
         if harm:
             reasons.append("clinical_harm")
@@ -90,10 +102,15 @@ def detect_correction(
             reasons.append("routing")
         if root_cause and root_cause not in MALFUNCTION_ROOT_CAUSES:
             reasons.append("root_cause")
+            root_cause_reassigned = root_cause
     elif source in {"Injury", "Death"}:
         if not harm:
             reasons.append("harm_missed")
         if not urgent:
             reasons.append("urgency_under")
 
-    return Correction(source_event_type=source, reasons=tuple(reasons))
+    return Correction(
+        source_event_type=source,
+        reasons=tuple(reasons),
+        root_cause=root_cause_reassigned,
+    )

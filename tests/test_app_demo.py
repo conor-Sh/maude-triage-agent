@@ -153,6 +153,21 @@ def test_safety_card_shows_abstention_resulting_urgency():
     assert "QA Investigation" in safety_card
 
 
+def test_safety_card_omits_abstention_reroute_when_route_is_unchanged():
+    app = _run_app("10000600")
+    assert not app.exception
+    safety_card = _provenance_card(app, "safety")
+    assert "Abstention reroute" not in safety_card
+
+
+def test_safety_card_shows_abstention_reroute_when_route_changes():
+    app = _run_app("10001395")
+    assert not app.exception
+    safety_card = _provenance_card(app, "safety")
+    assert "Abstention reroute" in safety_card
+    assert "Regulatory Vigilance" in safety_card
+
+
 def test_safety_card_shows_override_resulting_urgency():
     app = _run_app("10001384")
     assert not app.exception
