@@ -3,110 +3,142 @@
 Run with:
     streamlit run app.py
 
-The app serves precomputed demo results from ``data/demo_results.json`` by
-default, so it works with **no LLM API key and no quota**. When a key is
-configured, the "Run live" control calls the model for the selected report.
-An openFDA key is optional and only raises the live-request quota.
+The app is a demo: it serves precomputed results from
+``data/demo_results.json`` so it works with no API keys and no quota. Nothing is
+submitted anywhere. The live pipeline modules remain in the repository as the
+evidence behind the snapshot, but the UI never calls a model.
 """
 
 from __future__ import annotations
 
 import html
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any
 
 import streamlit as st
 
-try:  # optional convenience: load a local .env if python-dotenv is installed
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:  # pragma: no cover - optional dependency
-    pass
-
-from agent import LLMConfigurationError, LLMExtractionError
 from analytics import payload_to_row, summarise_payloads
-from data_loader import fetch_live_event, load_sample_events
-from guardrails import PENDING_STATUS, GuardrailResult
-from pipeline import payload_from_dict, run_pipeline
+from data_loader import load_sample_events
+from guardrails import GuardrailResult
+from pipeline import payload_from_dict
 
 ROOT = Path(__file__).resolve().parent
 EVAL_PATH = ROOT / "data" / "eval_results.json"
 DEMO_PATH = ROOT / "data" / "demo_results.json"
-MAX_LLM_RUNS = 15
+DEMO_REVIEW_LABEL = "Demo output - a person should review before any action."
 
 st.set_page_config(
     page_title="MAUDE Triage Agent",
     page_icon="🩺",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
     """
     <style>
+      .block-container {
+        padding-top: 1.2rem;
+        padding-bottom: 1rem;
+      }
+      h3 { margin-top: 0; margin-bottom: 0.3rem; }
       .narrative-box {
         border: 1px solid #d9dee7;
         border-radius: 0.6rem;
-        padding: 1rem;
+        padding: 0.8rem;
         background: #fbfcfe;
-        max-height: 520px;
+        max-height: 290px;
         overflow-y: auto;
-        font-size: 0.92rem;
-        line-height: 1.5;
+        font-size: 0.84rem;
+        line-height: 1.45;
       }
       mark {
         background: #ffe08a;
         padding: 0.05rem 0.15rem;
         border-radius: 0.2rem;
       }
-      .status-pill {
+      .demo-pill {
         display: inline-block;
-        padding: 0.2rem 0.55rem;
+        padding: 0.16rem 0.5rem;
         border-radius: 999px;
         background: #eef2ff;
         color: #27337a;
-        font-size: 0.78rem;
+        font-size: 0.72rem;
         font-weight: 600;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.01em;
       }
-      .muted { color: #5b6475; font-size: 0.86rem; }
-      .trust-hero {
-        border: 1px solid #d7e3f1;
-        border-radius: 0.8rem;
-        padding: 1.05rem 1.2rem;
-        margin: 0.2rem 0 0.8rem;
-        background: linear-gradient(135deg, #f6f9fd 0%, #eef4fb 100%);
-      }
-      .trust-eyebrow {
-        color: #2f5d8a;
+      .pii-badge {
+        display: inline-block;
+        padding: 0.12rem 0.45rem;
+        border-radius: 999px;
+        background: #eef7ee;
+        color: #25603a;
         font-size: 0.7rem;
+        font-weight: 600;
+      }
+      .muted { color: #5b6475; font-size: 0.82rem; }
+      .meta-row {
+        display: flex;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+        padding: 0.1rem 0;
+        border-bottom: 1px solid #eef1f6;
+        min-width: 0;
+      }
+      .meta-label {
+        color: #5b6475;
+        min-width: 6.4rem;
+        font-weight: 600;
+      }
+      .meta-value {
+        color: #1f2937;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .section-title {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #2f5d8a;
         font-weight: 700;
-        letter-spacing: 0.12em;
+        margin: 0.1rem 0 0.35rem;
       }
-      .trust-title {
-        color: #16243a;
-        font-size: 1.12rem;
+      .field-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.45rem 1rem;
+        margin: 0.2rem 0 0.55rem;
+      }
+      .field-label {
+        color: #5b6475;
+        font-size: 0.66rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
         font-weight: 700;
-        margin: 0.2rem 0 0.25rem;
       }
-      .trust-copy {
-        color: #43516a;
-        font-size: 0.9rem;
-        line-height: 1.45;
-        max-width: 74rem;
+      .field-value {
+        color: #1f2937;
+        font-size: 0.84rem;
+        line-height: 1.28;
+        overflow-wrap: anywhere;
       }
-      .trust-pillar {
-        border-left: 3px solid #2f5d8a;
-        padding-left: 0.65rem;
-        color: #43516a;
+      .quote-box {
+        border-left: 3px solid #d7e3f1;
+        padding: 0.15rem 0 0.15rem 0.6rem;
+        margin: 0.15rem 0 0.5rem;
+        font-size: 0.82rem;
+        line-height: 1.35;
+        color: #334155;
+      }
+      .check-list {
+        margin: 0.1rem 0 0;
+        padding-left: 1.1rem;
         font-size: 0.82rem;
         line-height: 1.35;
       }
-      .trust-pillar b { color: #16243a; }
+      .check-list li { margin: 0.12rem 0; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -129,8 +161,9 @@ def get_demo_results() -> dict[str, dict[str, Any]]:
     return payload.get("results") or {}
 
 
-def has_llm_key() -> bool:
-    return bool(os.getenv("GEMINI_API_KEY") or os.getenv("LLM_API_KEY"))
+def humanize(value: str | None) -> str:
+    """Turn an internal enum value like Urgent_Vigilance_Escalation into words."""
+    return (value or "—").replace("_", " ")
 
 
 def _normalised_with_map(text: str) -> tuple[str, list[int]]:
@@ -167,177 +200,209 @@ def highlight_quote(text: str, quote: str) -> str:
     return (before + "<mark>" + marked + "</mark>" + after).replace("\n", "<br>")
 
 
+def _join_phrases(phrases: list[str]) -> str:
+    if len(phrases) == 1:
+        return phrases[0]
+    if len(phrases) == 2:
+        return f"{phrases[0]} and {phrases[1]}"
+    return ", ".join(phrases[:-1]) + f", and {phrases[-1]}"
+
+
+def matched_phrases(guardrail: GuardrailResult) -> list[str]:
+    """Plain-language names for the terms that triggered the safety check."""
+    phrases: list[str] = []
+    seen: set[str] = set()
+    terms = guardrail.safety_terms or guardrail.grounded_risk_signals
+    for term in terms:
+        if term == "event_type:Death":
+            continue
+        phrase = f"'{term}'"
+        if phrase not in seen:
+            seen.add(phrase)
+            phrases.append(phrase)
+    return phrases
+
+
 def guardrail_banner(guardrail: GuardrailResult) -> None:
-    flags = guardrail.flags
-    if "HALLUCINATION_WARNING" in flags:
+    if "HALLUCINATION_WARNING" in guardrail.flags:
         st.error(
-            "HALLUCINATION WARNING — the evidence quote could not be verified against the "
-            "source narrative. Human review is mandatory before this summary is used."
+            "The evidence quote could not be found in the narrative. Treat this "
+            "summary as unverified and check the source before any action."
         )
-    elif guardrail.safety_override_triggered or guardrail.abstained:
-        reasons = []
-        if guardrail.safety_override_triggered:
-            if guardrail.urgency_raised:
-                reasons.append("urgency was raised by the safety override")
-            else:
-                reasons.append("the safety override confirmed urgency was already at maximum")
+        return
+
+    phrases = matched_phrases(guardrail)
+    if guardrail.safety_override_triggered:
+        if guardrail.urgency_raised:
+            message = "Flagged urgent - the safety check raised the urgency."
+        else:
+            message = "Flagged urgent - the model already rated this urgent and the safety check agrees."
+        if phrases:
+            message += " The report mentions " + _join_phrases(phrases) + "."
+        if "event_type:Death" in guardrail.safety_terms:
+            message += " The submitter marked this as a death."
         if guardrail.abstained:
-            reasons.append("the agent abstained for insufficient data")
+            message += " The report is also too thin to classify confidently."
+        st.warning(message)
+    elif guardrail.abstained:
         st.warning(
-            "SAFETY GUARDRAIL TRIGGERED — " + " and ".join(reasons) + ". "
-            "A QA specialist must review the flagged reason below."
+            "Not enough information to classify confidently - a person should review this report."
         )
     else:
         st.success(
-            "PASSED — deterministic grounding and safety checks passed. "
-            "This is still decision support, not an approved regulatory decision."
+            "No urgent safety terms matched. A person should still review this classification."
         )
-    if flags:
-        st.caption("Guardrail flags: " + " · ".join(flags))
 
 
-def render_triage_card(payload: dict[str, Any]) -> None:
+def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
+    """Derive a short review checklist from the classification fields."""
+    guardrail = payload["guardrails"]
+    triage = guardrail.display_extraction
+    recall = payload.get("recall")
+    items: list[str] = ["Check the highlighted quote against the narrative."]
+
+    if guardrail.abstained:
+        items.append("Gather the missing details before classifying; the report is too thin.")
+    if triage.get("clinical_harm_detected"):
+        items.append("Confirm the reported harm and patient outcome.")
+    else:
+        items.append("Confirm that no clinical harm was missed.")
+
+    if recall and recall.get("recall_found"):
+        items.append(
+            "Check whether the recall match "
+            f"({recall.get('recall_count')} records, {recall.get('match_confidence')} confidence) "
+            "applies to this batch or lot."
+        )
+    elif recall:
+        items.append("Confirm that no recall match is expected for this device.")
+
+    if triage.get("routed_to"):
+        items.append(f"Route to {humanize(triage.get('routed_to'))} and record the decision.")
+    if guardrail.follow_up_action:
+        items.append("Request hospital follow-up for the missing details.")
+    if guardrail.safety_override_triggered and guardrail.urgency_raised:
+        items.append("Treat as urgent; the safety check raised the urgency.")
+    return items[:5]
+
+
+def render_metadata(record: dict[str, Any]) -> None:
+    rows = [
+        ("Report", record.get("mdr_report_key")),
+        ("Brand", record.get("brand_name")),
+        ("Event type", record.get("event_type")),
+        ("Received", record.get("date_received")),
+        ("Manufacturer", record.get("manufacturer")),
+        ("Product code", record.get("product_code")),
+    ]
+    body = "".join(
+        f'<div class="meta-row"><span class="meta-label">{html.escape(label)}</span>'
+        f'<span class="meta-value">{html.escape(str(value or "—"))}</span></div>'
+        for label, value in rows
+    )
+    st.markdown(body, unsafe_allow_html=True)
+
+
+def _field(label: str, value: str) -> str:
+    return (
+        f'<div><div class="field-label">{html.escape(label)}</div>'
+        f'<div class="field-value">{html.escape(value)}</div></div>'
+    )
+
+
+def render_classification_card(payload: dict[str, Any]) -> None:
     guardrail = payload["guardrails"]
     triage = guardrail.display_extraction
     with st.container(border=True):
-        st.markdown("#### Structured triage")
-        col_a, col_b = st.columns(2)
-        with col_a:
-            st.write("**Recommended urgency**")
-            st.write(guardrail.final_urgency.replace("_", " "))
-            st.write("**Root cause category**")
-            st.write(triage.get("root_cause_category", "—"))
-            st.write("**Routed to**")
-            st.write(triage.get("routed_to", "—"))
-        with col_b:
-            harm = "Yes" if triage.get("clinical_harm_detected") else "No"
-            st.write("**Clinical harm detected**")
-            st.write(harm)
-            st.write("**Device identified**")
-            st.write(triage.get("device_identified") or "—")
-            st.write("**Failure mode**")
-            st.write(triage.get("failure_mode") or "—")
-
-        if triage.get("clinical_harm_summary"):
-            st.write("**Clinical harm summary**")
-            st.write(triage["clinical_harm_summary"])
-
-        if guardrail.original_urgency != guardrail.final_urgency:
-            st.caption(
-                f"Urgency changed by guardrails: {guardrail.original_urgency} → {guardrail.final_urgency}."
-            )
-        if guardrail.follow_up_action:
-            st.warning(f"Required follow-up: **{guardrail.follow_up_action}**")
-
-        st.write("**Verbatim evidence quote**")
+        st.markdown("#### Classification")
+        fields = [
+            ("Failure mode", triage.get("failure_mode") or "—"),
+            ("Urgency", humanize(guardrail.final_urgency)),
+            ("Root cause", humanize(triage.get("root_cause_category"))),
+            ("Clinical harm", "Yes" if triage.get("clinical_harm_detected") else "No"),
+            ("Owning team", humanize(triage.get("routed_to"))),
+            ("Device", triage.get("device_identified") or "—"),
+        ]
         st.markdown(
-            f"> {html.escape(guardrail.display_evidence_quote)}",
-            unsafe_allow_html=False,
-        )
-        st.caption(
-            "Grounding check: "
-            + ("passed (quote found verbatim in the narrative)" if guardrail.grounding_passed else "FAILED")
-        )
-
-        st.write("**Reasoning trace**")
-        st.write(triage.get("reasoning_trace") or "—")
-        st.markdown(
-            f'<span class="status-pill">{PENDING_STATUS}</span>',
+            '<div class="field-grid">'
+            + "".join(_field(label, str(value)) for label, value in fields)
+            + "</div>",
             unsafe_allow_html=True,
         )
 
+        st.markdown(
+            '<div class="field-label">Verbatim evidence quote</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="quote-box">{html.escape(guardrail.display_evidence_quote)}</div>',
+            unsafe_allow_html=True,
+        )
 
-def render_recall(recall: dict[str, Any] | None, error: str | None) -> None:
-    st.markdown("#### Recall cross-reference")
+        st.markdown(
+            '<div class="section-title">What a reviewer should check</div>',
+            unsafe_allow_html=True,
+        )
+        items = "".join(f"<li>{html.escape(item)}</li>" for item in reviewer_checklist(payload))
+        st.markdown(f'<ul class="check-list">{items}</ul>', unsafe_allow_html=True)
+
+
+def render_recall(
+    recall: dict[str, Any] | None, error: str | None, similar_count: int
+) -> None:
+    st.markdown(
+        '<div class="section-title">Recall cross-reference · '
+        f"{similar_count} similar cached events</div>",
+        unsafe_allow_html=True,
+    )
     if error:
         st.error(f"Recall lookup unavailable: {error}")
         return
     if not recall:
-        st.info("Recall check not run.")
+        st.caption("Recall check not run.")
         return
     if recall.get("recall_found"):
-        st.success(
-            f"Matching device recall records: {recall.get('recall_count')} "
-            f"(match confidence: {recall.get('match_confidence')}, basis: {recall.get('match_basis')})."
+        st.markdown(
+            f"**{recall.get('recall_count')} matching recall records** "
+            f"({recall.get('match_confidence')} confidence, {recall.get('match_basis')})."
         )
-        st.write(f"**Most recent status:** {recall.get('recall_status') or 'unknown'}")
-        st.write(f"**Most recent date:** {recall.get('most_recent_recall_date') or 'unknown'}")
-        st.write(f"**Most recent reason:** {recall.get('most_recent_recall_reason') or 'not stated'}")
+        st.caption(
+            f"Most recent: {recall.get('most_recent_recall_date') or 'date unknown'} · "
+            f"{recall.get('recall_status') or 'status unknown'}"
+        )
+        with st.expander("Recall reason"):
+            st.write(recall.get("most_recent_recall_reason") or "Not stated.")
     else:
-        st.info(
-            "No matching device recall found. This is an honest no-match result, not a "
-            "clean bill of health."
-        )
-    st.caption(recall.get("note", ""))
+        st.markdown("**No matching recall found.**")
+        st.caption("An honest no-match, not a clean bill of health.")
 
 
-def render_similar(similar: list[dict[str, Any]]) -> None:
-    st.markdown("#### Similar cached events")
-    st.metric("Similar cached reports", len(similar))
-    if similar:
-        st.dataframe(
-            [
-                {
-                    "report": item["mdr_report_key"],
-                    "device": item["brand_name"],
-                    "event_type": item["event_type"],
-                    "similarity": item["similarity"],
-                    "why": item["reason"],
-                }
-                for item in similar
-            ],
-            width="stretch",
-            hide_index=True,
-        )
-    else:
-        st.caption("No sufficiently similar cached report found.")
-
-
-def render_result(record: dict[str, Any], payload: dict[str, Any], source_label: str) -> None:
+def render_result(record: dict[str, Any], payload: dict[str, Any]) -> None:
     guardrail = payload["guardrails"]
-    st.caption(f"Result source: {source_label}")
     guardrail_banner(guardrail)
 
     left, right = st.columns([1, 1], gap="large")
     with left:
-        st.markdown("#### Source report")
-        metadata = {
-            "Report key": record.get("mdr_report_key"),
-            "Submitter event type": record.get("event_type"),
-            "Date received": record.get("date_received"),
-            "Brand": record.get("brand_name"),
-            "Generic name": record.get("generic_name"),
-            "Manufacturer": record.get("manufacturer"),
-            "Product code": record.get("product_code"),
-            "UDI-DI": record.get("udi_di") or "not present",
-            "Source query": record.get("source", {}).get("query"),
-            "Retrieved at": record.get("source", {}).get("retrieved_at"),
-        }
-        st.table({key: str(value) for key, value in metadata.items()})
-        st.markdown("#### Narrative (PII-redacted for display)")
-        highlighted = highlight_quote(guardrail.display_narrative, guardrail.display_evidence_quote)
+        render_metadata(record)
+        st.markdown('<div class="section-title">Narrative</div>', unsafe_allow_html=True)
+        highlighted = highlight_quote(
+            guardrail.display_narrative, guardrail.display_evidence_quote
+        )
         st.markdown(f'<div class="narrative-box">{highlighted}</div>', unsafe_allow_html=True)
-        st.caption(
-            "The original narrative stays in the local cached demo data. Display copy and "
-            "audit logs are redacted by the deterministic PII guardrail."
-        )
-        if record.get("edge_cases"):
-            st.caption("Curator edge-case labels: " + ", ".join(record["edge_cases"]))
+        if guardrail.pii_found:
+            st.markdown(
+                f'<span class="pii-badge">PII redacted</span> '
+                f'<span class="muted">({", ".join(guardrail.pii_redactions)})</span>',
+                unsafe_allow_html=True,
+            )
 
-    with right:
-        render_triage_card(payload)
-        st.divider()
-        render_recall(payload["recall"], payload["recall_error"])
-        st.divider()
-        render_similar(payload["similar"])
-        st.divider()
-        st.markdown("#### QA handover summary")
-        st.text_area(
-            "Copy-ready handover",
-            payload["handover"],
-            height=260,
-            label_visibility="collapsed",
-        )
+        with st.expander("Triage handover (copy-ready)"):
+            st.text_area(
+                "Triage handover",
+                payload["handover"],
+                height=260,
+                label_visibility="collapsed",
+            )
         with st.expander("Raw JSON, guardrail audit log, and provenance"):
             st.json(
                 {
@@ -368,23 +433,25 @@ def render_result(record: dict[str, Any], payload: dict[str, Any], source_label:
                 }
             )
 
+    with right:
+        render_classification_card(payload)
+        render_recall(payload["recall"], payload["recall_error"], len(payload["similar"]))
 
-def render_analytics(demo_payloads: dict[str, Any], live_results: dict[str, Any]) -> None:
+
+def render_analytics(demo_payloads: dict[str, Any]) -> None:
     st.markdown("## Analytics")
-    merged = {**demo_payloads, **live_results}
-    if not merged:
+    if not demo_payloads:
         st.info(
-            "No processed results yet. Generate demo data with `python build_demo_results.py`, "
-            "or run a report live."
+            "No precomputed results are available. Generate them with "
+            "`python build_demo_results.py`."
         )
         return
 
-    summary = summarise_payloads(merged.values())
+    summary = summarise_payloads(demo_payloads.values())
     total = summary["total_reports"]
     guardrail_counts = summary["guardrail_status_counts"]
     st.caption(
-        f"Computed from {total} processed reports (precomputed demo results plus any live "
-        "runs in this session). No number on this tab is hand-typed."
+        f"Computed from {total} precomputed demo reports. No number on this tab is hand-typed."
     )
 
     col1, col2, col3, col4 = st.columns(4)
@@ -402,9 +469,9 @@ def render_analytics(demo_payloads: dict[str, Any], live_results: dict[str, Any]
 
     st.markdown("### Failure modes")
     st.caption(
-        "Each processed report's extracted failure mode, with routing, harm, and guardrail outcome."
+        "Each demo report's extracted failure mode, with routing, harm, and guardrail outcome."
     )
-    rows = [payload_to_row(payload) for payload in merged.values()]
+    rows = [payload_to_row(payload) for payload in demo_payloads.values()]
     mode_rows = [
         {
             "report": row["report_key"],
@@ -445,10 +512,7 @@ def render_evaluation() -> None:
     st.markdown("## Evaluation")
     st.caption("These numbers are generated by `evaluate.py`; they are never hand-typed.")
     if not EVAL_PATH.exists():
-        st.info(
-            "No evaluation results yet. Run `python evaluate.py` with an LLM API key, then "
-            "reload this tab."
-        )
+        st.info("No evaluation results yet. Run `python evaluate.py`, then reload this tab.")
         return
     try:
         results = json.loads(EVAL_PATH.read_text(encoding="utf-8"))
@@ -521,38 +585,47 @@ def render_evaluation() -> None:
 
 
 def render_about() -> None:
-    st.markdown("## About this prototype")
+    st.markdown("## About this demo")
     st.markdown(
         """
-        **Decision support, not a medical device.** This tool drafts a triage summary for a
-        qualified human. It does not diagnose, treat, or submit a regulatory report. Every
-        output is locked to `PENDING_QA_SPECIALIST_APPROVAL`.
+        **A demo that proves the classification ability.** This page shows precomputed
+        output from the triage pipeline for real MAUDE reports. It is not a production
+        system: the app makes no model calls, needs no API key, and never submits
+        anything. A person should review every result before any action.
 
-        **Demo mode.** The app ships with precomputed pipeline output for the cached reports
-        (`data/demo_results.json`), so it works with no LLM key and no API quota. A "Run live"
-        control calls the model only when a key is configured.
+        **What it does.** Each report moves through device failure → root cause →
+        owning team → recall cross-reference → similar events → urgency and harm →
+        human handover. The deterministic safety layer grounds every claim in a
+        verbatim quote, abstains on thin reports, and raises urgency when high-risk
+        terms appear.
 
-        **Data.** Real public reports from the openFDA MAUDE device event API, with a small
-        curated cache and an optional live-fetch path. Recall cross-reference uses the openFDA
-        device recall API. Device recall records do **not** expose a Class I/II/III
-        `classification` field, so this tool never invents one.
+        **The snapshot.** `data/demo_results.json` contains the full pipeline output
+        for the 19 cached public reports. It is generated by `build_demo_results.py`
+        and committed, so the same results appear on any laptop with no network. The
+        underlying pipeline modules (`agent.py`, `pipeline.py`, `guardrails.py`,
+        `evaluate.py`) are kept in the repository as evidence; the UI never runs a
+        live LLM path.
 
-        **Why US MAUDE for an Irish distributor?** MAUDE is a real, public, high-quality proxy
-        for the free-text incident narratives that HPRA (Ireland), MHRA (UK), and EUDAMED
-        workflows also depend on. The pipeline is data-source-agnostic: device identification,
-        failure mode, clinical outcome, and seriousness map cleanly to EU vigilance concepts.
-        A production version would ingest HPRA/MHRA/EUDAMED and internal complaint data. The
-        guardrails and human-in-the-loop model are the parts that transfer.
+        **Data and privacy.** The reports are real public openFDA MAUDE records, with
+        a small curated cache. Display copy and audit logs pass through deterministic
+        PII redaction for emails, phone numbers, SSNs, precise dates, and titled
+        names. Redaction is pattern-based, not full named-entity recognition.
 
-        **Responsible AI posture.** Verbatim grounding, calibrated abstention, a deterministic
-        fail-safe safety override, PII redaction, prompt-injection awareness, and a hard human
-        approval lock. The EU AI Act treats clinical decision support as high-risk; this
-        prototype is deliberately decision support with human oversight and an audit trail.
+        **Why US MAUDE for an Irish distributor?** MAUDE is a real, public,
+        high-quality proxy for the free-text incident narratives that HPRA (Ireland),
+        MHRA (UK), and EUDAMED workflows also depend on. The pipeline is
+        data-source-agnostic: device identification, failure mode, clinical outcome,
+        and seriousness map cleanly to EU vigilance concepts.
 
-        **Limitations.** The safety override is a net, not a clinician: it can miss paraphrased
-        harm and can be fooled by negations or false positives. PII detection is pattern-based.
-        The evaluation set is small and hand-labelled for demonstration, not a regulatory
-        validation.
+        **Responsible AI posture.** Verbatim grounding, calibrated abstention, a
+        deterministic fail-safe safety override, PII redaction, prompt-injection
+        awareness, and a hard human-review lock. The output is decision support with
+        human oversight, never an automatic regulatory decision.
+
+        **Limitations.** The safety override is a net, not a clinician: it can miss
+        paraphrased harm and can be fooled by negations or false positives. PII
+        detection is pattern-based. The evaluation set is small and hand-labelled for
+        demonstration, not a regulatory validation.
         """
     )
 
@@ -565,85 +638,27 @@ def main() -> None:
         st.session_state.demo_payloads = {
             key: payload_from_dict(value) for key, value in demo_serialized.items()
         }
-    if "live_events" not in st.session_state:
-        st.session_state.live_events = []
-    if "results" not in st.session_state:
-        st.session_state.results = {}
-    if "llm_runs" not in st.session_state:
-        st.session_state.llm_runs = 0
     if "selected_key" not in st.session_state:
         st.session_state.selected_key = None
 
-    key_available = has_llm_key()
-    all_events = list(st.session_state.live_events) + list(sample_events)
-    keys = [event.get("mdr_report_key") for event in all_events]
-    by_key = {event.get("mdr_report_key"): event for event in all_events}
+    keys = [event.get("mdr_report_key") for event in sample_events]
+    by_key = {event.get("mdr_report_key"): event for event in sample_events}
 
-    st.title("MAUDE Triage Agent")
-    st.caption(
-        "Device-failure triage for real openFDA adverse-event reports: failure → root cause → "
-        "owning team → recall cross-reference → similar events → urgency/harm → human handover."
-    )
-
-    st.markdown(
-        """
-        <div class="trust-hero">
-          <div class="trust-eyebrow">DEVICE-FAILURE TRIAGE</div>
-          <div class="trust-title">From a messy adverse-event report to a reviewable handover.</div>
-          <div class="trust-copy">
-            Each report moves through device failure → root cause → owning team → recall
-            cross-reference → similar events → urgency and harm → human handover. A
-            deterministic safety layer grounds every claim, abstains on thin reports, and
-            stops at a QA specialist; that responsible-AI pillar is what makes the triage
-            trustworthy.
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    pillar_a, pillar_b, pillar_c, pillar_d = st.columns(4)
-    with pillar_a:
+    header_left, header_right = st.columns([2, 1], vertical_alignment="bottom")
+    with header_left:
+        st.markdown("### MAUDE Triage Agent")
         st.markdown(
-            '<div class="trust-pillar"><b>Grounded</b><br>No quote, no claim.</div>',
+            f'<span class="demo-pill">{html.escape(DEMO_REVIEW_LABEL)}</span> '
+            '<span class="muted">Precomputed triage of real openFDA reports; '
+            "no live model call, nothing submitted.</span>",
             unsafe_allow_html=True,
         )
-    with pillar_b:
-        st.markdown(
-            '<div class="trust-pillar"><b>Fail-safe</b><br>High-risk terms raise urgency.</div>',
-            unsafe_allow_html=True,
-        )
-    with pillar_c:
-        st.markdown(
-            '<div class="trust-pillar"><b>Abstains</b><br>Thin reports say so.</div>',
-            unsafe_allow_html=True,
-        )
-    with pillar_d:
-        st.markdown(
-            '<div class="trust-pillar"><b>Human-owned</b><br>PENDING_QA_SPECIALIST_APPROVAL.</div>',
-            unsafe_allow_html=True,
-        )
-
-    with st.sidebar:
-        st.header("Input")
-        if key_available:
-            st.success("Live mode available (LLM key detected).")
-        else:
-            st.info("Demo mode: precomputed results, no API key needed.")
-        if not demo_serialized:
-            st.warning(
-                "`data/demo_results.json` is missing. Run `python build_demo_results.py` to "
-                "generate the no-key demo."
-            )
-
-        if not all_events:
-            st.error("No cached reports found. Run `python data_loader.py` to build the cache.")
-            selected_key = None
-        else:
+    with header_right:
+        if sample_events:
             if st.session_state.selected_key not in keys:
                 st.session_state.selected_key = keys[0]
-            selected_key = st.selectbox(
-                "Choose a real cached report",
+            st.session_state.selected_key = st.selectbox(
+                "Choose a cached report",
                 options=keys,
                 index=keys.index(st.session_state.selected_key),
                 format_func=lambda key: (
@@ -651,52 +666,14 @@ def main() -> None:
                     f"{by_key[key].get('event_type', '')}"
                 ),
             )
-            st.session_state.selected_key = selected_key
-
-        if key_available:
-            if st.button("Fetch a random live report", width="stretch"):
-                with st.spinner("Fetching one live MAUDE record from openFDA..."):
-                    try:
-                        live = fetch_live_event()
-                    except Exception as exc:  # network/API errors are shown, not hidden
-                        st.error(f"Live fetch failed: {exc}")
-                    else:
-                        existing = [
-                            e for e in all_events if e.get("mdr_report_key") == live["mdr_report_key"]
-                        ]
-                        if existing:
-                            st.session_state.selected_key = live["mdr_report_key"]
-                        else:
-                            st.session_state.live_events.append(live)
-                            st.session_state.selected_key = live["mdr_report_key"]
-                        st.rerun()
         else:
-            st.button("Fetch a random live report", disabled=True, width="stretch")
-            st.caption("Live fetch is disabled in demo mode. Set an LLM key to enable it.")
+            st.error("No cached reports found. Run `python data_loader.py` to build the cache.")
+            st.session_state.selected_key = None
 
-        st.divider()
-        st.subheader("Session limits")
-        st.progress(min(st.session_state.llm_runs / MAX_LLM_RUNS, 1.0))
-        st.caption(f"{st.session_state.llm_runs} / {MAX_LLM_RUNS} live LLM runs used this session.")
-        st.caption("Precomputed demo results are free to view and do not use the counter.")
-
-        st.divider()
-        st.subheader("Configuration")
-        if key_available:
-            st.caption("LLM key detected.")
-        else:
-            st.caption("No LLM key. The app stays in demo mode and will not error.")
-        if os.getenv("OPENFDA_API_KEY"):
-            st.caption("openFDA key detected (higher live-fetch quota).")
-        else:
-            st.caption("No openFDA key: live fetch quota is lower.")
-        st.caption(f"Model: {os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')}")
-        st.caption(f"Precomputed demo results: {len(demo_serialized)}")
-
-        st.divider()
-        st.caption(
-            "Decision support only. Every output is PENDING_QA_SPECIALIST_APPROVAL. "
-            "No regulatory submission is made."
+    if not demo_serialized:
+        st.warning(
+            "`data/demo_results.json` is missing. Run `python build_demo_results.py` "
+            "to generate the demo."
         )
 
     triage_tab, analytics_tab, evaluation_tab, about_tab = st.tabs(
@@ -704,93 +681,22 @@ def main() -> None:
     )
 
     with triage_tab:
+        selected_key = st.session_state.selected_key
         if not selected_key:
             st.info("Select a report to begin.")
         else:
             record = by_key[selected_key]
-            live_payload = st.session_state.results.get(selected_key)
-            demo_payload = st.session_state.demo_payloads.get(selected_key)
-            payload = live_payload or demo_payload
-            limit_reached = st.session_state.llm_runs >= MAX_LLM_RUNS
-
-            action_col, note_col = st.columns([1, 3])
-            with action_col:
-                if key_available:
-                    label = "Run live (1 LLM call)" if not live_payload else "Re-run live (1 LLM call)"
-                    run_clicked = st.button(
-                        label,
-                        type="primary",
-                        disabled=limit_reached,
-                        width="stretch",
-                    )
-                else:
-                    run_clicked = st.button(
-                        "Run live",
-                        type="primary",
-                        disabled=True,
-                        width="stretch",
-                    )
-            with note_col:
-                if live_payload:
-                    st.caption(
-                        "Showing a live result from this session. Re-running spends one LLM call."
-                    )
-                elif demo_payload:
-                    st.caption(
-                        "Showing the precomputed demo result. Demo mode needs no API key."
-                    )
-                elif not key_available:
-                    st.caption(
-                        "No precomputed result for this report. Demo mode cannot run the model."
-                    )
-                elif limit_reached:
-                    st.caption("Session rate limit reached. Restart the app to reset the demo counter.")
-                else:
-                    st.caption(
-                        "Runs one structured LLM extraction, then the deterministic guardrails, "
-                        "recall lookup, and similar-event search."
-                    )
-
-            if run_clicked and not limit_reached and key_available:
-                st.session_state.llm_runs += 1
-                with st.spinner("Running extraction, guardrails, recall lookup, and clustering..."):
-                    try:
-                        payload = run_pipeline(record, all_events)
-                    except LLMConfigurationError as exc:
-                        st.error(str(exc))
-                    except LLMExtractionError as exc:
-                        st.error(f"LLM extraction failed: {exc}")
-                    except Exception as exc:  # keep the demo alive and explicit
-                        st.error(f"Triage failed: {exc}")
-                    else:
-                        st.session_state.results[selected_key] = payload
-                        st.rerun()
-
-            live_payload = st.session_state.results.get(selected_key)
-            demo_payload = st.session_state.demo_payloads.get(selected_key)
-            payload = live_payload or demo_payload
+            payload = st.session_state.demo_payloads.get(selected_key)
             if payload:
-                source_label = "Live run (this session)" if live_payload else "Precomputed demo result"
-                render_result(record, payload, source_label)
-            elif not demo_serialized and not key_available:
-                st.info(
-                    "No precomputed demo results are available and no LLM key is configured. "
-                    "Run `python build_demo_results.py` to create the no-key demo."
-                )
-            elif not key_available:
-                st.info(
-                    "No precomputed result exists for this report. Demo mode cannot run the model; "
-                    "set an LLM key and use **Run live** to triage it."
-                )
+                render_result(record, payload)
             else:
                 st.info(
-                    "No triage result yet for this report. Click **Run live** to see the "
-                    "guardrail banner, structured card, recall result, similar-event count, "
-                    "and QA handover."
+                    "This report has no precomputed demo result. Generate the snapshot with "
+                    "`python build_demo_results.py`."
                 )
 
     with analytics_tab:
-        render_analytics(st.session_state.demo_payloads, st.session_state.results)
+        render_analytics(st.session_state.demo_payloads)
 
     with evaluation_tab:
         render_evaluation()

@@ -6,7 +6,7 @@ import pytest
 
 from agent import Extraction
 from guardrails import (
-    PENDING_STATUS,
+    HUMAN_REVIEW_STATUS,
     apply_guardrails,
     assess_abstention,
     build_handover_summary,
@@ -239,11 +239,11 @@ class TestFullPipeline:
         )
         assert "[PHONE]" in "; ".join(entry["detail"] for entry in result.audit_log)
 
-    def test_status_is_always_pending_human_approval(self):
+    def test_status_is_always_human_review(self):
         record = make_record("The pump sounded an occlusion alarm during use.")
         result = apply_guardrails(record, make_extraction())
-        assert result.status == PENDING_STATUS
-        assert result.audit_log[-1]["outcome"] == PENDING_STATUS
+        assert result.status == HUMAN_REVIEW_STATUS
+        assert result.audit_log[-1]["outcome"] == HUMAN_REVIEW_STATUS
 
     def test_pii_is_redacted_in_display_copy(self):
         record = make_record(
@@ -732,7 +732,7 @@ class TestHandoverSummary:
         summary = build_handover_summary(record, result)
         assert "safety override raised urgency" in summary
 
-    def test_handover_does_not_claim_raise_when_already_at_maximum(self):
+    def test_handover_does_not_claim_raise_when_already_urgent(self):
         record = make_record(BROKEN_ARM_NARRATIVE, event_type="Injury")
         extraction = make_extraction(
             evidence_quote="RESIDENT WAS SENT TO HOSPITAL AND RECEIVED TREATMENT FOR BROKEN ARM",
@@ -743,4 +743,4 @@ class TestHandoverSummary:
         assert result.urgency_raised is False
         summary = build_handover_summary(record, result)
         assert "safety override raised urgency" not in summary
-        assert "already at maximum" in summary
+        assert "the model already rated this urgent and the safety check agrees" in summary

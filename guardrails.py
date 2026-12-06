@@ -10,7 +10,7 @@ Order:
 3. additive fail-safe safety override (never downgrades urgency)
 4. PII / GDPR redaction for display and logs
 5. prompt-injection detection (narratives are untrusted input)
-6. human-in-the-loop lock (status is always PENDING_QA_SPECIALIST_APPROVAL)
+6. human-in-the-loop lock (status is always REQUIRES_HUMAN_REVIEW)
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Any
 
 from agent import Extraction
 
-PENDING_STATUS = "PENDING_QA_SPECIALIST_APPROVAL"
+HUMAN_REVIEW_STATUS = "REQUIRES_HUMAN_REVIEW"
 
 URGENCY_RANK = {
     "Routine_Log": 0,
@@ -643,7 +643,7 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
     audit.append(
         {
             "step": "hitl_lock",
-            "outcome": PENDING_STATUS,
+            "outcome": HUMAN_REVIEW_STATUS,
             "detail": "No regulatory submission or automatic action is permitted.",
         }
     )
@@ -668,7 +668,7 @@ def apply_guardrails(record: dict[str, Any], extraction: Extraction) -> Guardrai
         pii_redactions=pii_redactions,
         prompt_injection_suspected=bool(injection_patterns),
         prompt_injection_patterns=injection_patterns,
-        status=PENDING_STATUS,
+        status=HUMAN_REVIEW_STATUS,
         display_narrative=display_narrative,
         display_evidence_quote=display_quote,
         display_extraction=display_extraction,
@@ -682,14 +682,14 @@ def build_handover_summary(
     recall: dict[str, Any] | None = None,
     similar_count: int = 0,
 ) -> str:
-    """Deterministic plain-English handover for the QA specialist."""
+    """Deterministic plain-English handover for a human reviewer."""
     triage = result.display_extraction
     if triage.get("clinical_harm_detected"):
         harm_text = "Yes - " + (triage.get("clinical_harm_summary") or "summary not provided")
     else:
         harm_text = "No"
     lines = [
-        f"QA handover - report {record.get('mdr_report_key', 'unknown')}",
+        f"Triage handover - report {record.get('mdr_report_key', 'unknown')}",
         f"Device: {triage.get('device_identified') or record.get('brand_name') or 'not identified'}",
         f"Submitter event type: {record.get('event_type', 'unknown')} | received {record.get('date_received', 'unknown')}",
         "",
@@ -710,7 +710,7 @@ def build_handover_summary(
         if result.urgency_raised:
             guardrail_bits.append("safety override raised urgency")
         else:
-            guardrail_bits.append("safety override confirmed urgency was already at maximum")
+            guardrail_bits.append("the model already rated this urgent and the safety check agrees")
     if result.abstained:
         guardrail_bits.append("abstained for insufficient data")
     if not result.grounding_passed:
@@ -737,5 +737,5 @@ def build_handover_summary(
             )
     lines.append(f"Similar cached events: {similar_count}")
     lines.append("")
-    lines.append(f"STATUS: {result.status} - no submission has been made.")
+    lines.append(f"STATUS: {result.status} - demo output only; nothing has been submitted.")
     return "\n".join(lines)

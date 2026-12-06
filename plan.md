@@ -312,7 +312,7 @@ Run **after** extraction and **before** any output.
    this in the README.
 
 6. **Human-in-the-loop lock.**
-   Every output ends with `status = PENDING_QA_SPECIALIST_APPROVAL`. The agent
+   Every output ends with `status = REQUIRES_HUMAN_REVIEW`. The agent
    never submits anything.
 
 ### 6.5 `clustering.py` — similar-event clustering (stretch, included)
@@ -467,7 +467,7 @@ as the real-world setting that makes those safety choices matter.
 
 - **Decision support, not a medical device.** The tool does not diagnose or
   treat; it drafts a triage summary for a qualified human.
-- **Human-in-the-loop.** Every output is `PENDING_QA_SPECIALIST_APPROVAL`.
+- **Human-in-the-loop.** Every output is `REQUIRES_HUMAN_REVIEW`.
 - **Auditable.** Every run keeps the source, the model output, the guardrail
   decisions, and the final status.
 - **GDPR-aware.** PII is redacted in display and logs; demo data is local.

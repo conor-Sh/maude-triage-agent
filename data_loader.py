@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import random
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -254,25 +253,6 @@ def fetch_events(
     response.raise_for_status()
     payload = response.json()
     return payload.get("results") or []
-
-
-def fetch_live_event(*, timeout: float = 30.0) -> dict[str, Any]:
-    """Fetch one random-ish live MAUDE report from the discovery queries."""
-    query = random.choice(DISCOVERY_QUERIES)
-    # Ask for a small page, then pick one. This keeps the request cheap and
-    # avoids relying on a huge random skip across millions of records.
-    results = fetch_events(query, limit=20, skip=random.randint(0, 50), timeout=timeout)
-    if not results:
-        results = fetch_events(query, limit=5, timeout=timeout)
-    if not results:
-        raise RuntimeError(f"openFDA returned no live records for query: {query}")
-    raw = random.choice(results)
-    return normalize_event(
-        raw,
-        query=query,
-        edge_cases=["live_fetch"],
-        curator_note="Fetched live from openFDA MAUDE at request time.",
-    )
 
 
 def load_sample_events(path: str | Path | None = None) -> list[dict[str, Any]]:
