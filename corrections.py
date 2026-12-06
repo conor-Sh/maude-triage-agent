@@ -82,10 +82,10 @@ def detect_correction(
 
     ``Malfunction`` is the label most often wrong in the cached set: it implies
     no clinical harm and a device-side cause. Any harm, clinical-safety routing,
-    or user-setup root cause is therefore a model correction. The source has no
-    urgency field, so a higher model urgency alone does not count as a
-    correction. ``Injury`` and ``Death`` imply harm and urgency, so only an
-    under-triage of those labels counts.
+    or non-device-side root cause (for example a user-setup error) is therefore a
+    model correction. The source has no urgency field, so a higher model urgency
+    alone does not count as a correction. ``Injury`` and ``Death`` imply harm and
+    urgency, so only an under-triage of those labels counts.
     """
     source = (source_event_type or "").strip()
     harm = bool(extraction.get("clinical_harm_detected"))
