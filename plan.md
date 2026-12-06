@@ -1,8 +1,9 @@
 # Maude Triage Agent — Build Plan
 
 > A portfolio prototype for a graduate AI-agent developer role at Uniphar Medtech.
-> This document is the authoritative build spec. It replaces the original
-> `initial-plan.md`.
+> This is the original build spec kept for historical context. The shipped
+> demo-only behavior is documented in `README.md`; this plan still describes
+> earlier live-mode ideas that the app no longer implements.
 
 ---
 

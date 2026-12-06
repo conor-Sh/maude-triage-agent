@@ -86,8 +86,8 @@ left, classification and review checklist on the right.
 
 ## 60-second walkthrough
 
-Open the app in demo mode (no key needed) and pick these real cached reports. Each
-one exercises a different part of the workflow and safety layer.
+Open the app (no key needed) and pick these real cached reports. Each one
+exercises a different part of the workflow and safety layer.
 
 1. **Routine malfunction → `QA_Engineering`, no clinical harm.** Report `10044076`
    (vascular closure sealant fails to deploy). The triage card routes to
@@ -218,7 +218,7 @@ These run **after** extraction and **before** any result is presented.
 
 `evidence_quote` must appear in the source narrative under a case-insensitive,
 whitespace-normalised comparison. If it does not, the result gets
-`HALLUCINATION_WARNING` and human review is mandatory. The app also makes one
+`HALLUCINATION_WARNING` and human review is mandatory. The pipeline also makes one
 corrective re-extraction attempt before giving up; the evaluation records whether
 the retry was used and whether it succeeded.
 
