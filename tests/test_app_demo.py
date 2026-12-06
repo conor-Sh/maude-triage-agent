@@ -123,19 +123,39 @@ def test_provenance_is_visible_without_a_safety_rule():
     assert correction == []
 
 
-def test_model_card_shows_model_routing_not_the_abstention_reroute():
-    app = _run_app("10001395")
-    assert not app.exception
+def _provenance_card(app: AppTest, kind: str) -> str:
     provenance = next(
         str(element.value)
         for element in app.markdown
         if '<div class="prov-grid' in str(element.value)
     )
-    marker = '<div class="prov-card model">'
+    marker = f'<div class="prov-card {kind}">'
     start = provenance.index(marker)
     rest = provenance[start:]
     next_card = rest.find('<div class="prov-card ', len(marker))
-    model_card = rest if next_card < 0 else rest[:next_card]
+    return rest if next_card < 0 else rest[:next_card]
+
+
+def test_model_card_shows_model_routing_not_the_abstention_reroute():
+    app = _run_app("10001395")
+    assert not app.exception
+    model_card = _provenance_card(app, "model")
     assert "Owning team" in model_card
     assert "Clinical Safety" in model_card
     assert "Regulatory Vigilance" not in model_card
+
+
+def test_safety_card_shows_abstention_resulting_urgency():
+    app = _run_app("10000600")
+    assert not app.exception
+    safety_card = _provenance_card(app, "safety")
+    assert "Abstention" in safety_card
+    assert "QA Investigation" in safety_card
+
+
+def test_safety_card_shows_override_resulting_urgency():
+    app = _run_app("10001384")
+    assert not app.exception
+    safety_card = _provenance_card(app, "safety")
+    assert "Safety override" in safety_card
+    assert "Urgent Vigilance Escalation" in safety_card

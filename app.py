@@ -425,11 +425,20 @@ def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
     safety_rows: list[tuple[str, Any]] = []
     if guardrail.safety_override_triggered:
         if guardrail.urgency_raised:
-            safety_rows.append(("Safety override", "Fired - raised the urgency"))
+            safety_rows.append(
+                (
+                    "Safety override",
+                    f"Fired - raised the urgency to {humanize(guardrail.final_urgency)}",
+                )
+            )
         else:
             safety_rows.append(("Safety override", "Fired - model already urgent"))
     if guardrail.abstained:
         safety_rows.append(("Abstention", "Report too thin to classify"))
+        if guardrail.final_urgency != guardrail.original_urgency:
+            safety_rows.append(
+                ("Urgency", f"\u2192 {humanize(guardrail.final_urgency)}")
+            )
         if triage.get("routed_to"):
             safety_rows.append(
                 ("Abstention reroute", f"Routed to {humanize(triage.get('routed_to'))}")
