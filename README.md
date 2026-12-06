@@ -55,8 +55,16 @@ qualified human reviewer. That person always makes the final call.
 The first screen leads with the triage workflow, not the model call. For the
 selected report it presents, in workflow order:
 
-- A **compact classification card** with the failure mode, root cause, owning team
-  (`routed_to`), urgency, clinical-harm judgement, and verbatim evidence quote.
+- A **source-vs-model comparison** tagged with explicit provenance. The source
+  card (**From report**) shows the submitter's event type, brand, date received,
+  manufacturer, and product code; the model card (**Model**) shows the extracted
+  device, failure mode, root cause, clinical-harm judgement, urgency, and owning
+  team; a third card (**Safety rule**) appears only when an override or abstention
+  fires.
+- A **"what the model corrected" callout** when the model's assessment disagrees
+  with the submitter's event type, anchored to the verbatim evidence quote.
+- A **correction badge in the report selector** for every case the deterministic
+  detector finds, plus a short **notable corrections** line.
 - A **verbatim evidence quote** highlighted in the source narrative, so a reviewer
   can check the claim against the source.
 - A **compact device-recall cross-reference** with honest match confidence and an
@@ -77,8 +85,9 @@ selected report it presents, in workflow order:
 
 The app always serves the **committed precomputed results** in
 `data/demo_results.json`, so it works with no API key and no quota. The triage view
-is two columns that fit one laptop screen: report and highlighted narrative on the
-left, classification and review checklist on the right.
+fits one laptop screen: the provenance comparison and correction callout sit at the
+top, then highlighted narrative on the left and evidence, review checklist, and
+recall cross-reference on the right.
 
 ![Analytics view](docs/screenshots/analytics.png)
 
@@ -86,29 +95,40 @@ left, classification and review checklist on the right.
 
 ## 60-second walkthrough
 
-Open the app (no key needed) and pick these real cached reports. Each one
-exercises a different part of the workflow and safety layer.
+Open the app (no key needed). It opens on report `10021422`, a correction case,
+and the report selector adds a **Correction** badge to every case the deterministic
+detector finds. These real cached reports exercise the workflow and safety layer:
 
-1. **Routine malfunction → `QA_Engineering`, no clinical harm.** Report `10044076`
-   (vascular closure sealant fails to deploy). The triage card routes to
-   `QA_Engineering` at `Routine_Log`; clinical harm is false and no safety override
-   fires.
-2. **Reportable malfunction, no injury → `Regulatory_Vigilance`.** Report `10000556`
+1. **Correction: `Malfunction` → harm, `Urgent`, `Clinical_Safety`.** Report
+   `10021422` is filed by the submitter as `event_type=Malfunction`. The source card
+   shows that label; the model card shows the extracted device, failure mode, root
+   cause, harm, urgency, and owning team. Because the model finds a hospitalisation
+   from inappropriate ICD shock delivery, the **Correction** callout says so and is
+   anchored to the verbatim evidence quote. The deterministic safety override also
+   raises urgency and routes the case to `Clinical_Safety`.
+2. **Second correction: handling error, not a device defect.** Report `10007263` is
+   also filed as `Malfunction`, and the narrative describes a CADD-Legacy pump set
+   to 4.3 instead of 4.1, a reported handling error, and a patient hospitalisation.
+   The model sets `root_cause_category=User_Setup_Error`, finds clinical harm,
+   escalates to `Urgent_Vigilance_Escalation`, and routes to `Clinical_Safety` -
+   another **Correction** marked in the selector.
+3. **Routine malfunction → `QA_Engineering`, no clinical harm.** Report `10044076`
+   (vascular closure sealant fails to deploy) routes to `QA_Engineering` at
+   `Routine_Log`; clinical harm is false and no safety override fires. The model
+   does correct the root cause from a device defect to `User_Setup_Error`, so this
+   is also a correction case, but not a severity escalation.
+4. **Reportable malfunction, no injury → `Regulatory_Vigilance`.** Report `10000556`
    (insulin-pump keypad unresponsive). No patient harm is reported, but loss of
    insulin delivery could cause serious harm if it recurred, so the model routes it
    to `Regulatory_Vigilance` as a reportability concern (`QA_Investigation`). The
    system prompt tells the model that a no-injury malfunction which could cause
    death or serious injury on recurrence is a vigilance concern.
-3. **Mislabelled `Malfunction` with real harm → escalated.** Report `10021422` is
-   submitted as `event_type=Malfunction`, but the narrative describes an
-   inappropriate ICD shock and hospitalisation. The deterministic safety override
-   raises it to `Urgent_Vigilance_Escalation` (`SAFETY_OVERRIDE_TRIGGERED`) and
-   routes it to `Clinical_Safety`.
-4. **Abstention.** Report `10000600` is a very short transmitter narrative. The
+5. **Abstention.** Report `10000600` is a very short transmitter narrative. The
    guardrail abstains, forces `root_cause_category=INSUFFICIENT_DATA`, flags
    `INSUFFICIENT_DATA_ABSTENTION`, and asks for hospital follow-up instead of
-   guessing.
-5. **Recall cross-reference.** Report `10013215` matches a real openFDA device
+   guessing. The safety-rule card explains the abstention; no correction callout
+   appears because the model does not contradict the source label.
+6. **Recall cross-reference.** Report `10013215` matches a real openFDA device
    recall at `high` confidence through its UDI-DI. The recall panel shows the
    reason, status, and date, and never invents a Class I/II/III classification
    because the device endpoint has none.
@@ -150,7 +170,9 @@ Pipeline:
    code, then brand name.
 5. **`clustering.py`** groups similar cached reports with TF-IDF cosine similarity
    and shared product codes.
-6. **`app.py`** presents the compact side-by-side demo review surface.
+6. **`app.py`** presents the compact side-by-side demo review surface, using
+   **`corrections.py`** to compare the source event type with the model's
+   assessment and mark correction cases.
 7. **`evaluate.py`** batch-runs the cached set and writes generated metrics.
 
 Only one LLM provider is implemented: **Google Gemini**. The adapter is deliberately
@@ -534,8 +556,9 @@ pytest
 
 The tests cover deterministic grounding, abstention, the safety override, negation
 handling, PII redaction, prompt-injection detection, the HITL lock, mocked-HTTP
-recall matching, analytics aggregation, the demo artifact contract, and the
-demo-only app presentation. No network or LLM key is needed for the tests.
+recall matching, analytics aggregation, the source-vs-model correction detector,
+the demo artifact contract, and the demo-only app presentation. No network or LLM
+key is needed for the tests.
 
 ---
 
@@ -546,6 +569,7 @@ demo-only app presentation. No network or LLM key is needed for the tests.
 ├── app.py                  # Streamlit demo UI: compact triage, analytics, evaluation
 ├── pipeline.py             # shared triage orchestration + serialization
 ├── analytics.py            # deterministic analytics aggregation
+├── corrections.py          # deterministic source-vs-model correction detection
 ├── build_demo_results.py   # precompute data/demo_results.json
 ├── data_loader.py          # openFDA MAUDE client, normalisation, curated cache
 ├── tools.py                # openFDA device recall lookup

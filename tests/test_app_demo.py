@@ -74,3 +74,49 @@ def test_safety_checklist_items_survive_the_display_cap():
     override = _all_text(_run_app("10001395"))
     assert "Treat as urgent" in override
     assert "Request hospital follow-up for the missing details." in override
+
+
+def test_demo_opens_on_a_correction_case():
+    app = _run_app()
+    assert not app.exception
+    assert app.selectbox[0].value == "10021422"
+    text = _all_text(app)
+    assert "From report" in text
+    assert "Model" in text
+    assert "Safety rule" in text
+    assert "What the model corrected" in text
+    assert "Filed as Malfunction" in text
+
+
+def test_selector_marks_correction_cases():
+    app = _run_app()
+    labels = {label.split(" · ")[0]: label for label in app.selectbox[0].options}
+    assert labels["10021422"].endswith("Correction")
+    assert labels["10007263"].endswith("Correction")
+    assert not labels["10000077"].endswith("Correction")
+
+
+def test_second_featured_correction_renders_its_reasoning():
+    app = _run_app("10007263")
+    assert not app.exception
+    text = _all_text(app)
+    assert "What the model corrected" in text
+    assert "reassigned the root cause to User Setup Error" in text
+
+
+def test_provenance_is_visible_without_a_safety_rule():
+    app = _run_app("10000077")
+    provenance = "\n".join(
+        str(element.value)
+        for element in app.markdown
+        if '<div class="prov-grid' in str(element.value)
+    )
+    assert "From report" in provenance
+    assert "Model" in provenance
+    assert "Safety rule" not in provenance
+    correction = [
+        element
+        for element in app.markdown
+        if '<div class="correction-box"' in str(element.value)
+    ]
+    assert correction == []
