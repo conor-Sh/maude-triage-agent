@@ -81,24 +81,6 @@ st.markdown(
         font-weight: 600;
       }
       .muted { color: #5b6475; font-size: 0.82rem; }
-      .meta-row {
-        display: flex;
-        gap: 0.5rem;
-        font-size: 0.8rem;
-        padding: 0.1rem 0;
-        border-bottom: 1px solid #eef1f6;
-        min-width: 0;
-      }
-      .meta-label {
-        color: #5b6475;
-        min-width: 6.4rem;
-        font-weight: 600;
-      }
-      .meta-value {
-        color: #1f2937;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
       .section-title {
         font-size: 0.72rem;
         text-transform: uppercase;
@@ -107,24 +89,12 @@ st.markdown(
         font-weight: 700;
         margin: 0.1rem 0 0.35rem;
       }
-      .field-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 0.45rem 1rem;
-        margin: 0.2rem 0 0.55rem;
-      }
       .field-label {
         color: #5b6475;
         font-size: 0.66rem;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         font-weight: 700;
-      }
-      .field-value {
-        color: #1f2937;
-        font-size: 0.84rem;
-        line-height: 1.28;
-        overflow-wrap: anywhere;
       }
       .quote-box {
         border-left: 3px solid #d7e3f1;
@@ -410,12 +380,12 @@ def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
 
 
 def correction_for(record: dict[str, Any], payload: dict[str, Any]) -> Correction:
-    """Compare the source event_type with the post-guardrail model assessment."""
+    """Compare the source event_type with the model's own assessment."""
     guardrail = payload["guardrails"]
     return detect_correction(
         record.get("event_type"),
         guardrail.display_extraction,
-        guardrail.final_urgency,
+        guardrail.original_urgency,
         guardrail.abstained,
     )
 
@@ -455,7 +425,7 @@ def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
         ("Failure mode", triage.get("failure_mode")),
         ("Root cause", humanize(triage.get("root_cause_category"))),
         ("Clinical harm", "Yes" if triage.get("clinical_harm_detected") else "No"),
-        ("Urgency", humanize(guardrail.final_urgency)),
+        ("Urgency", humanize(guardrail.original_urgency)),
         ("Owning team", humanize(triage.get("routed_to"))),
     ]
 

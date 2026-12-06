@@ -105,7 +105,8 @@ detector finds. These real cached reports exercise the workflow and safety layer
    cause, harm, urgency, and owning team. Because the model finds a hospitalisation
    from inappropriate ICD shock delivery, the **Correction** callout says so and is
    anchored to the verbatim evidence quote. The deterministic safety override also
-   raises urgency and routes the case to `Clinical_Safety`.
+   fires on the hospitalisation term; the model already rated the case `Urgent` and
+   routed it to `Clinical_Safety`, so the override confirms rather than changes it.
 2. **Second correction: handling error, not a device defect.** Report `10007263` is
    also filed as `Malfunction`, and the narrative describes a CADD-Legacy pump set
    to 4.3 instead of 4.1, a reported handling error, and a patient hospitalisation.

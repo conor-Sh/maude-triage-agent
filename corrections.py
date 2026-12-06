@@ -62,10 +62,14 @@ def _join_phrases(phrases: list[str]) -> str:
 def detect_correction(
     source_event_type: str | None,
     extraction: Mapping[str, Any],
-    final_urgency: str | None,
+    model_urgency: str | None,
     abstained: bool = False,
 ) -> Correction:
     """Return the corrections implied by one source label and model assessment.
+
+    ``model_urgency`` must be the model's own urgency, before any deterministic
+    safety override or abstention changes it, so a guardrail escalation is never
+    reported as a model correction.
 
     ``Malfunction`` is the label most often wrong in the cached set: it implies
     no clinical harm and a device-side cause. Any harm, upward urgency
@@ -78,7 +82,7 @@ def detect_correction(
     harm = bool(extraction.get("clinical_harm_detected"))
     root_cause = extraction.get("root_cause_category")
     routed_to = extraction.get("routed_to")
-    urgent = final_urgency == URGENT
+    urgent = model_urgency == URGENT
 
     reasons: list[str] = []
     if source == "Malfunction":
