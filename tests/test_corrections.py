@@ -31,7 +31,6 @@ def _correction(report_key: str):
         event_types[report_key],
         guardrail["display_extraction"],
         guardrail["original_urgency"],
-        guardrail["abstained"],
     )
 
 
@@ -39,14 +38,22 @@ def test_teligen_harm_correction_is_detected():
     correction = _correction("10021422")
     assert correction.is_correction
     assert correction.source_event_type == "Malfunction"
-    assert correction.reasons == ("clinical_harm", "urgency", "routing")
+    assert correction.reasons == ("clinical_harm", "routing")
     assert correction.summary().startswith("Filed as Malfunction")
 
 
 def test_cadd_handling_error_correction_is_detected():
     correction = _correction("10007263")
     assert correction.is_correction
-    assert correction.reasons == ("clinical_harm", "urgency", "routing", "root_cause")
+    assert correction.reasons == ("clinical_harm", "routing", "root_cause")
+
+
+def test_urgency_alone_is_not_a_model_correction():
+    correction = _correction("10000114")
+    assert correction.source_event_type == "Malfunction"
+    assert not correction.is_correction
+    assert correction.reasons == ()
+    assert correction.summary() == ""
 
 
 def test_safety_only_urgency_escalation_is_not_a_model_correction():

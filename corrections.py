@@ -23,7 +23,6 @@ MALFUNCTION_ROOT_CAUSES = {
 
 _REASON_TEXT = {
     "clinical_harm": "the model found clinical harm",
-    "urgency": "escalated to Urgent",
     "routing": "routed to Clinical Safety",
     "root_cause": "reassigned the root cause to User Setup Error",
     "harm_missed": "the model found no clinical harm",
@@ -48,10 +47,10 @@ class Correction:
             return ""
         source = self.source_event_type or "an unlabelled event"
         phrases = [_REASON_TEXT[reason] for reason in self.reasons]
-        return f"Filed as {source} - {_join_phrases(phrases)}."
+        return f"Filed as {source} - {join_phrases(phrases)}."
 
 
-def _join_phrases(phrases: list[str]) -> str:
+def join_phrases(phrases: list[str]) -> str:
     if len(phrases) == 1:
         return phrases[0]
     if len(phrases) == 2:
@@ -63,7 +62,6 @@ def detect_correction(
     source_event_type: str | None,
     extraction: Mapping[str, Any],
     model_urgency: str | None,
-    abstained: bool = False,
 ) -> Correction:
     """Return the corrections implied by one source label and model assessment.
 
@@ -72,11 +70,11 @@ def detect_correction(
     reported as a model correction.
 
     ``Malfunction`` is the label most often wrong in the cached set: it implies
-    no clinical harm and a device-side cause. Any harm, upward urgency
-    escalation, clinical-safety routing, or user-setup root cause is therefore a
-    model correction. ``Injury`` and ``Death`` imply harm and urgency, so only
-    an under-triage of those labels counts. ``abstained`` is accepted for
-    call-site symmetry; an abstention alone is not a correction.
+    no clinical harm and a device-side cause. Any harm, clinical-safety routing,
+    or user-setup root cause is therefore a model correction. The source has no
+    urgency field, so a higher model urgency alone does not count as a
+    correction. ``Injury`` and ``Death`` imply harm and urgency, so only an
+    under-triage of those labels counts.
     """
     source = (source_event_type or "").strip()
     harm = bool(extraction.get("clinical_harm_detected"))
@@ -88,8 +86,6 @@ def detect_correction(
     if source == "Malfunction":
         if harm:
             reasons.append("clinical_harm")
-        if urgent:
-            reasons.append("urgency")
         if routed_to == CLINICAL_SAFETY:
             reasons.append("routing")
         if root_cause and root_cause not in MALFUNCTION_ROOT_CAUSES:

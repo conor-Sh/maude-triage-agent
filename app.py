@@ -20,7 +20,7 @@ from typing import Any
 import streamlit as st
 
 from analytics import payload_to_row, summarise_payloads
-from corrections import Correction, detect_correction
+from corrections import Correction, detect_correction, join_phrases
 from data_loader import load_sample_events
 from guardrails import GuardrailResult
 from pipeline import payload_from_dict
@@ -286,14 +286,6 @@ def highlight_quote(text: str, quote: str) -> str:
     return (before + "<mark>" + marked + "</mark>" + after).replace("\n", "<br>")
 
 
-def _join_phrases(phrases: list[str]) -> str:
-    if len(phrases) == 1:
-        return phrases[0]
-    if len(phrases) == 2:
-        return f"{phrases[0]} and {phrases[1]}"
-    return ", ".join(phrases[:-1]) + f", and {phrases[-1]}"
-
-
 def matched_phrases(guardrail: GuardrailResult) -> list[str]:
     """Plain-language names for the terms that triggered the safety check."""
     phrases: list[str] = []
@@ -324,7 +316,7 @@ def guardrail_banner(guardrail: GuardrailResult) -> None:
         else:
             message = "Flagged urgent - the model already rated this urgent and the safety check agrees."
         if phrases:
-            message += " The report mentions " + _join_phrases(phrases) + "."
+            message += " The report mentions " + join_phrases(phrases) + "."
         if "event_type:Death" in guardrail.safety_terms:
             message += " The submitter marked this as a death."
         if guardrail.abstained:
@@ -386,7 +378,6 @@ def correction_for(record: dict[str, Any], payload: dict[str, Any]) -> Correctio
         record.get("event_type"),
         guardrail.display_extraction,
         guardrail.original_urgency,
-        guardrail.abstained,
     )
 
 

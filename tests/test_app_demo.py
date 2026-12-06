@@ -93,6 +93,7 @@ def test_selector_marks_correction_cases():
     labels = {label.split(" · ")[0]: label for label in app.selectbox[0].options}
     assert labels["10021422"].endswith("Correction")
     assert labels["10007263"].endswith("Correction")
+    assert not labels["10000114"].endswith("Correction")
     assert not labels["10000077"].endswith("Correction")
 
 
