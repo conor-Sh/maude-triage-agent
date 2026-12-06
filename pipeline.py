@@ -1,8 +1,8 @@
 """Shared triage pipeline used by the app, the evaluator, and the demo builder.
 
 Keeping this orchestration in one module means the precomputed demo results and
-the live Streamlit runs follow exactly the same extraction, guardrail, recall,
-and clustering path.
+the evaluation runs follow exactly the same extraction, guardrail, recall, and
+clustering path.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import Any
 from agent import Extraction, ExtractionResult, GeminiAdapter, extract_findings
 from clustering import find_similar_events
 from guardrails import (
+    HUMAN_REVIEW_STATUS,
     GuardrailResult,
     apply_guardrails,
     build_handover_summary,
@@ -153,7 +154,7 @@ def guardrail_result_from_dict(data: dict[str, Any]) -> GuardrailResult:
         pii_redactions=list(data.get("pii_redactions") or []),
         prompt_injection_suspected=bool(data.get("prompt_injection_suspected")),
         prompt_injection_patterns=list(data.get("prompt_injection_patterns") or []),
-        status=data.get("status") or "PENDING_QA_SPECIALIST_APPROVAL",
+        status=data.get("status") or HUMAN_REVIEW_STATUS,
         display_narrative=data.get("display_narrative") or "",
         display_evidence_quote=data.get("display_evidence_quote") or "",
         display_extraction=dict(data.get("display_extraction") or {}),

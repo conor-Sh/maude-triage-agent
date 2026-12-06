@@ -16,10 +16,15 @@ The hard part is not "call an LLM." It is making that handover trustworthy, so a
 - high-risk language triggers a deterministic override even if the model misses it,
 - thin reports abstain instead of guessing,
 - PII is redacted before display, and
-- every output stops at `PENDING_QA_SPECIALIST_APPROVAL`.
+- every output is marked for human review; nothing is submitted automatically.
 
-MAUDE, the live recall cross-reference, and the HPRA/MHRA/EUDAMED setting are what
-make those safety choices matter in a regulated medtech workflow.
+MAUDE, the recall cross-reference, and the HPRA/MHRA/EUDAMED setting are what make
+those safety choices matter in a regulated medtech workflow.
+
+This repository is a **demo that proves the classification ability**, not a
+pretend production system. The Streamlit app serves committed precomputed results,
+makes no model calls, and needs no API key. The live pipeline modules remain in the
+repo as evidence behind the snapshot.
 
 ![Triage view](docs/screenshots/triage.png)
 
@@ -40,8 +45,8 @@ and the UK. The hard part is not reading one report; it is triaging a flood of t
 consistently, spotting the serious ones quickly, and keeping an auditable trail for
 the quality and regulatory teams.
 
-This prototype turns one messy narrative into a clean, structured summary for a
-qualified QA specialist. The specialist always makes the final call.
+This demo turns one messy narrative into a clean, structured summary for a
+qualified human reviewer. That person always makes the final call.
 
 ---
 
@@ -50,30 +55,30 @@ qualified QA specialist. The specialist always makes the final call.
 The first screen leads with the triage workflow, not the model call. For the
 selected report it presents, in workflow order:
 
-- A **structured triage card** with the failure mode, root cause, owning team
-  (`routed_to`), urgency, clinical-harm judgement, and a reasoning trace.
+- A **compact classification card** with the failure mode, root cause, owning team
+  (`routed_to`), urgency, clinical-harm judgement, and verbatim evidence quote.
 - A **verbatim evidence quote** highlighted in the source narrative, so a reviewer
   can check the claim against the source.
-- A **live device-recall cross-reference** with honest match confidence and an
+- A **compact device-recall cross-reference** with honest match confidence and an
   explicit no-match path.
 - A **"similar cached events"** count from the TF-IDF clustering.
-- A **copy-ready QA handover summary** and an expandable raw JSON / audit log.
-- A **guardrail banner** as the supporting safety pillar: `PASSED`, a safety
-  override, an abstention, or a hallucination warning, with the specific
-  `SAFETY_OVERRIDE_TRIGGERED`, `INSUFFICIENT_DATA_ABSTENTION`, or
-  `HALLUCINATION_WARNING` flags listed below it.
+- A **copy-ready triage handover summary** and an expandable raw JSON / audit log.
+- A **plain-language safety banner** as the supporting safety pillar: it names the
+  matched phrases, says when the model already rated the case urgent, or says the
+  report is too thin to classify. Raw flags stay in the collapsed audit log.
+- A **short reviewer checklist** derived from the classification fields: check the
+  quote, confirm harm, verify the recall match, route to the owning team.
 - An **Analytics tab** aggregating failure mode, owner, urgency, guardrail status,
   and clinical-harm rate. Guardrail status is a mutually exclusive *primary*
   status, so a report carrying several flags is counted once; the tab also shows
   the count of *any* safety-override flag, which can be higher.
 - An **Evaluation tab** that renders generated benchmark metrics, never hand-typed
   ones.
-- A **session cap of 15 live LLM runs** to protect demo API credits.
 
-The app opens in **demo mode with no API key**: it reads committed precomputed
-results for the cached reports, so the safety behaviour is reproducible on a
-laptop or a free hosted instance. A "Run live" control appears when a key is
-configured.
+The app always serves the **committed precomputed results** in
+`data/demo_results.json`, so it works with no API key and no quota. The triage view
+is two columns that fit one laptop screen: report and highlighted narrative on the
+left, classification and review checklist on the right.
 
 ![Analytics view](docs/screenshots/analytics.png)
 
@@ -81,8 +86,8 @@ configured.
 
 ## 60-second walkthrough
 
-Open the app in demo mode (no key needed) and pick these real cached reports. Each
-one exercises a different part of the workflow and safety layer.
+Open the app (no key needed) and pick these real cached reports. Each one
+exercises a different part of the workflow and safety layer.
 
 1. **Routine malfunction → `QA_Engineering`, no clinical harm.** Report `10044076`
    (vascular closure sealant fails to deploy). The triage card routes to
@@ -108,7 +113,8 @@ one exercises a different part of the workflow and safety layer.
    reason, status, and date, and never invents a Class I/II/III classification
    because the device endpoint has none.
 
-Every screen ends at `PENDING_QA_SPECIALIST_APPROVAL`; nothing is submitted.
+Every screen ends with a plain demo status: a person should review the output
+before any action, and nothing is submitted.
 
 ---
 
@@ -144,7 +150,7 @@ Pipeline:
    code, then brand name.
 5. **`clustering.py`** groups similar cached reports with TF-IDF cosine similarity
    and shared product codes.
-6. **`app.py`** presents the side-by-side review surface.
+6. **`app.py`** presents the compact side-by-side demo review surface.
 7. **`evaluate.py`** batch-runs the cached set and writes generated metrics.
 
 Only one LLM provider is implemented: **Google Gemini**. The adapter is deliberately
@@ -212,7 +218,7 @@ These run **after** extraction and **before** any result is presented.
 
 `evidence_quote` must appear in the source narrative under a case-insensitive,
 whitespace-normalised comparison. If it does not, the result gets
-`HALLUCINATION_WARNING` and human review is mandatory. The app also makes one
+`HALLUCINATION_WARNING` and human review is mandatory. The pipeline also makes one
 corrective re-extraction attempt before giving up; the evaluation records whether
 the retry was used and whether it succeeded.
 
@@ -295,8 +301,8 @@ the reviewer.
 
 ### 6. Human-in-the-loop lock
 
-Every output ends with `status = PENDING_QA_SPECIALIST_APPROVAL`. The agent never
-submits anything.
+Every output ends with `status = REQUIRES_HUMAN_REVIEW`. The agent never submits
+anything; the status is a plain statement that a person must review the result.
 
 ---
 
@@ -442,7 +448,8 @@ identical.
 
 - **Decision support, not a medical device.** The tool does not diagnose or treat.
   It drafts a triage summary for a qualified human.
-- **Human-in-the-loop.** Every output is `PENDING_QA_SPECIALIST_APPROVAL`.
+- **Human-in-the-loop.** Every output is `REQUIRES_HUMAN_REVIEW`; nothing is
+  submitted.
 - **Auditable.** Every run keeps the source, the model output, the guardrail
   decisions, and the final status.
 - **Fail-safe by design.** The safety override is layered: the model may propose
@@ -461,19 +468,20 @@ patient-care or regulatory-submission decisions.
 
 ---
 
-## Demo mode, live mode, and hosting
+## Demo data and hosting
 
-- **Demo mode (default):** `data/demo_results.json` contains the full pipeline
-  output for the 19 cached reports. It is generated by
-  `build_demo_results.py` and committed. No API key is needed, no quota is used,
-  and the safety behaviour is deterministic.
-- **Live mode:** set `GEMINI_API_KEY` and use "Run live" on the selected report.
-  Live fetch and recall lookup need network access to openFDA.
+- **Precomputed demo:** `data/demo_results.json` contains the full pipeline
+  output for the 19 cached reports. It is generated by `build_demo_results.py`
+  and committed. No API key is needed, no quota is used, and the same result
+  appears on every run.
+- **No live-run UI.** The app never calls a model, fetches a live report, or
+  enforces a session limit. The live pipeline modules stay as evidence.
 - **Hosting:** `.streamlit/config.toml` is committed; `.streamlit/secrets.toml`
-  is ignored. For Streamlit Community Cloud, add `GEMINI_API_KEY` in the app
-  secrets. Intended URL: `https://maude-triage-agent.streamlit.app/`.
+  is ignored. No secrets are needed to serve the demo. Intended URL:
+  `https://maude-triage-agent.streamlit.app/`.
 
-Rebuild the demo snapshot after changing prompts, guardrails, or the cached set:
+Rebuild the demo snapshot after changing prompts, guardrails, or the cached set
+(this step calls the LLM and needs `GEMINI_API_KEY`):
 
 ```bash
 python build_demo_results.py
@@ -486,8 +494,7 @@ all reports succeed.
 
 ## Quick start
 
-Requirements: Python 3.11+ (tested on Python 3.14). An LLM key is optional for
-the demo and required only for live runs.
+Requirements: Python 3.11+ (tested on Python 3.14). The app needs no LLM key.
 
 ```bash
 python -m venv .venv
@@ -497,13 +504,9 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app launches in demo mode with no key and no network. To enable live runs:
-
-```bash
-cp .env.example .env
-# edit .env and set GEMINI_API_KEY
-# OPENFDA_API_KEY is optional; it only raises the live-fetch quota
-```
+The app launches with no key and no network. Regenerating the snapshot
+(`build_demo_results.py`) or the evaluation (`evaluate.py`) is a maintainer step
+that calls the model and does need a key.
 
 ### Rebuild the cache
 
@@ -531,8 +534,8 @@ pytest
 
 The tests cover deterministic grounding, abstention, the safety override, negation
 handling, PII redaction, prompt-injection detection, the HITL lock, mocked-HTTP
-recall matching, and analytics aggregation. No network or LLM key is needed for
-the tests.
+recall matching, analytics aggregation, the demo artifact contract, and the
+demo-only app presentation. No network or LLM key is needed for the tests.
 
 ---
 
@@ -540,7 +543,7 @@ the tests.
 
 ```
 .
-├── app.py                  # Streamlit UI, demo/live mode, tabs, session rate limit
+├── app.py                  # Streamlit demo UI: compact triage, analytics, evaluation
 ├── pipeline.py             # shared triage orchestration + serialization
 ├── analytics.py            # deterministic analytics aggregation
 ├── build_demo_results.py   # precompute data/demo_results.json
@@ -562,10 +565,11 @@ the tests.
 │   ├── test_guardrails.py
 │   ├── test_tools.py
 │   ├── test_analytics.py
+│   ├── test_app_demo.py
 │   └── test_demo_artifacts.py
 ├── .streamlit/
 │   └── config.toml         # committed theme / server settings
-├── plan.md                 # authoritative build plan
+├── plan.md                 # original build plan (historical)
 ├── requirements.txt
 ├── .env.example
 └── README.md

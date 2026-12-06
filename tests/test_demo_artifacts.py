@@ -63,3 +63,12 @@ def test_demo_includes_a_recall_match():
     recall = _results()["10013215"]["recall"]
     assert recall["recall_found"] is True
     assert recall["match_confidence"] in {"high", "medium"}
+
+
+def test_demo_status_is_human_review():
+    results = _results()
+    assert results
+    for result in results.values():
+        assert result["guardrails"]["status"] == "REQUIRES_HUMAN_REVIEW"
+        assert "REQUIRES_HUMAN_REVIEW" in result["handover"]
+        assert "PENDING_QA_SPECIALIST_APPROVAL" not in result["handover"]
