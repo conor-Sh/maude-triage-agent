@@ -259,8 +259,19 @@ def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
     guardrail = payload["guardrails"]
     triage = guardrail.display_extraction
     recall = payload.get("recall")
-    items: list[str] = ["Check the highlighted quote against the narrative."]
 
+    safety_items: list[str] = []
+    if guardrail.safety_override_triggered:
+        if guardrail.urgency_raised:
+            safety_items.append("Treat as urgent; the safety check raised the urgency.")
+        else:
+            safety_items.append(
+                "Treat as urgent; the model and the safety check agree on the urgency."
+            )
+    if guardrail.follow_up_action:
+        safety_items.append("Request hospital follow-up for the missing details.")
+
+    items: list[str] = ["Check the highlighted quote against the narrative."]
     if guardrail.abstained:
         items.append("Gather the missing details before classifying; the report is too thin.")
     if triage.get("clinical_harm_detected"):
@@ -279,11 +290,7 @@ def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
 
     if triage.get("routed_to"):
         items.append(f"Route to {humanize(triage.get('routed_to'))} and record the decision.")
-    if guardrail.follow_up_action:
-        items.append("Request hospital follow-up for the missing details.")
-    if guardrail.safety_override_triggered and guardrail.urgency_raised:
-        items.append("Treat as urgent; the safety check raised the urgency.")
-    return items[:5]
+    return safety_items + items[: max(5 - len(safety_items), 0)]
 
 
 def render_metadata(record: dict[str, Any]) -> None:

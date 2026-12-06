@@ -65,3 +65,12 @@ def test_no_urgent_terms_uses_plain_language():
     app = _run_app("10044076")
     successes = " ".join(item.value for item in app.success)
     assert "No urgent safety terms matched" in successes
+
+
+def test_safety_checklist_items_survive_the_display_cap():
+    thin = _all_text(_run_app("10000600"))
+    assert "Request hospital follow-up for the missing details." in thin
+
+    override = _all_text(_run_app("10001395"))
+    assert "Treat as urgent" in override
+    assert "Request hospital follow-up for the missing details." in override
