@@ -26,10 +26,11 @@ def _fixtures() -> tuple[dict[str, dict], dict[str, str]]:
 
 def _correction(report_key: str):
     results, event_types = _fixtures()
-    guardrail = results[report_key]["guardrails"]
+    result = results[report_key]
+    guardrail = result["guardrails"]
     return detect_correction(
         event_types[report_key],
-        guardrail["display_extraction"],
+        result["extraction_result"]["extraction"],
         guardrail["original_urgency"],
     )
 

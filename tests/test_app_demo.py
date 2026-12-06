@@ -121,3 +121,21 @@ def test_provenance_is_visible_without_a_safety_rule():
         if '<div class="correction-box"' in str(element.value)
     ]
     assert correction == []
+
+
+def test_model_card_shows_model_routing_not_the_abstention_reroute():
+    app = _run_app("10001395")
+    assert not app.exception
+    provenance = next(
+        str(element.value)
+        for element in app.markdown
+        if '<div class="prov-grid' in str(element.value)
+    )
+    marker = '<div class="prov-card model">'
+    start = provenance.index(marker)
+    rest = provenance[start:]
+    next_card = rest.find('<div class="prov-card ', len(marker))
+    model_card = rest if next_card < 0 else rest[:next_card]
+    assert "Owning team" in model_card
+    assert "Clinical Safety" in model_card
+    assert "Regulatory Vigilance" not in model_card

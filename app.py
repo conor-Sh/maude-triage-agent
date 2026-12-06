@@ -374,9 +374,10 @@ def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
 def correction_for(record: dict[str, Any], payload: dict[str, Any]) -> Correction:
     """Compare the source event_type with the model's own assessment."""
     guardrail = payload["guardrails"]
+    model = payload["extraction_result"].extraction
     return detect_correction(
         record.get("event_type"),
-        guardrail.display_extraction,
+        model.model_dump(),
         guardrail.original_urgency,
     )
 
@@ -401,6 +402,7 @@ def _prov_card(kind: str, tag: str, title: str, rows: list[tuple[str, Any]]) -> 
 def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
     """Show what came from the report, what the model extracted, and any rule."""
     guardrail = payload["guardrails"]
+    model = payload["extraction_result"].extraction
     triage = guardrail.display_extraction
 
     source_rows = [
@@ -414,10 +416,10 @@ def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
     model_rows = [
         ("Device", triage.get("device_identified")),
         ("Failure mode", triage.get("failure_mode")),
-        ("Root cause", humanize(triage.get("root_cause_category"))),
-        ("Clinical harm", "Yes" if triage.get("clinical_harm_detected") else "No"),
+        ("Root cause", humanize(model.root_cause_category)),
+        ("Clinical harm", "Yes" if model.clinical_harm_detected else "No"),
         ("Urgency", humanize(guardrail.original_urgency)),
-        ("Owning team", humanize(triage.get("routed_to"))),
+        ("Owning team", humanize(model.routed_to)),
     ]
 
     safety_rows: list[tuple[str, Any]] = []
@@ -428,6 +430,10 @@ def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
             safety_rows.append(("Safety override", "Fired - model already urgent"))
     if guardrail.abstained:
         safety_rows.append(("Abstention", "Report too thin to classify"))
+        if triage.get("routed_to"):
+            safety_rows.append(
+                ("Abstention reroute", f"Routed to {humanize(triage.get('routed_to'))}")
+            )
 
     cards = [
         _prov_card("source", "From report", "Submitter record", source_rows),
@@ -466,8 +472,7 @@ def notable_corrections(
     """Rank the strongest, most concrete, most recent correction cases."""
 
     def has_decisive_root_cause(key: str) -> bool:
-        triage = payloads[key]["guardrails"].display_extraction
-        root_cause = triage.get("root_cause_category")
+        root_cause = payloads[key]["extraction_result"].extraction.root_cause_category
         return bool(root_cause) and root_cause != "INSUFFICIENT_DATA"
 
     ranked = [
