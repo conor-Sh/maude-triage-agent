@@ -626,7 +626,12 @@ def _count_bar_chart(counts: dict[str, int], scheme: str) -> alt.Chart:
         .mark_bar()
         .encode(
             x=alt.X("count:Q", title="Reports", axis=alt.Axis(tickMinStep=1)),
-            y=alt.Y("label:N", sort="-x", title=None),
+            y=alt.Y(
+                "label:N",
+                sort="-x",
+                title=None,
+                axis=alt.Axis(labelLimit=500, labelOverlap=False, labelAngle=0),
+            ),
             color=alt.Color("label:N", scale=alt.Scale(scheme=scheme), legend=None),
             tooltip=[
                 alt.Tooltip("label:N", title="Category"),

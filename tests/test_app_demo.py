@@ -123,6 +123,17 @@ def test_provenance_is_visible_without_a_safety_rule():
     assert correction == []
 
 
+def test_count_charts_do_not_truncate_category_labels():
+    import app
+
+    chart = app._count_bar_chart(
+        {"Hardware_Software_Defect": 3, "Regulatory_Vigilance": 2}, "tableau10"
+    )
+    axis = chart.to_dict()["encoding"]["y"]["axis"]
+    assert axis["labelLimit"] >= 200
+    assert axis["labelOverlap"] is False
+
+
 def _provenance_card(app: AppTest, kind: str) -> str:
     provenance = next(
         str(element.value)
