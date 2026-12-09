@@ -23,6 +23,48 @@ URGENCY_ORDER = [
     "Urgent_Vigilance_Escalation",
 ]
 
+# Underscore pairs that read better joined by a slash than by a space.
+_SLASH_PAIRS = {
+    "Hardware_Software": "Hardware/software",
+    "Consumable_Batch": "Consumable/batch",
+    "User_Setup": "User/setup",
+    "Clinical_Biological": "Clinical/biological",
+}
+
+# Codes whose readable form is not a mechanical transform of the raw value.
+_LABEL_OVERRIDES = {
+    "abstention": "Insufficient data",
+    "hallucination_warning": "Ungrounded quote",
+}
+
+_ACRONYMS = {"QA", "PII", "ICD"}
+
+
+def humanize(value: Any) -> str:
+    """Render a raw code as readable words with no underscores or raw codes.
+
+    For example ``Urgent_Vigilance_Escalation`` becomes ``Urgent vigilance
+    escalation``, ``INSUFFICIENT_DATA`` becomes ``Insufficient data``, and
+    ``hallucination_warning`` becomes ``Ungrounded quote``.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if text in _LABEL_OVERRIDES:
+        return _LABEL_OVERRIDES[text]
+    for raw, readable in _SLASH_PAIRS.items():
+        text = text.replace(raw, readable)
+    words = text.replace("_", " ").split()
+    rendered: list[str] = []
+    for index, word in enumerate(words):
+        if word.upper() in _ACRONYMS:
+            rendered.append(word.upper())
+        elif index == 0 or "/" in word:
+            rendered.append(word[:1].upper() + word[1:].lower())
+        else:
+            rendered.append(word.lower())
+    return " ".join(rendered)
+
 
 def guardrail_status(flags: Iterable[str] | None) -> str:
     """Collapse guardrail flags into one display status with precedence."""
@@ -36,11 +78,6 @@ def guardrail_status(flags: Iterable[str] | None) -> str:
     return "passed"
 
 
-def _shorten(text: str | None, limit: int = 64) -> str:
-    value = (text or "unknown").strip() or "unknown"
-    return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
-
-
 def payload_to_row(payload: dict[str, Any]) -> dict[str, Any]:
     """Normalise one pipeline payload into a flat analytics row."""
     guardrail = payload["guardrails"]
@@ -48,7 +85,7 @@ def payload_to_row(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "report_key": payload.get("report_key"),
         "root_cause_category": display.get("root_cause_category"),
-        "failure_mode": _shorten(display.get("failure_mode")),
+        "failure_mode": display.get("failure_mode") or "unknown",
         "routed_to": display.get("routed_to"),
         "recommended_urgency": guardrail.final_urgency,
         "clinical_harm_detected": bool(display.get("clinical_harm_detected")),

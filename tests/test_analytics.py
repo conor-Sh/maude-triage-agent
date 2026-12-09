@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from analytics import guardrail_status, payload_to_row, summarise_rows
+from analytics import guardrail_status, humanize, payload_to_row, summarise_rows
 
 
 def row(**overrides):
@@ -39,6 +39,31 @@ class TestGuardrailStatus:
             )
             == "hallucination_warning"
         )
+
+
+class TestHumanize:
+    def test_readable_words_for_codes(self):
+        assert humanize("Urgent_Vigilance_Escalation") == "Urgent vigilance escalation"
+        assert humanize("QA_Investigation") == "QA investigation"
+        assert humanize("Routine_Log") == "Routine log"
+        assert humanize("QA_Engineering") == "QA engineering"
+        assert humanize("Regulatory_Vigilance") == "Regulatory vigilance"
+        assert humanize("Clinical_Safety") == "Clinical safety"
+        assert humanize("INSUFFICIENT_DATA") == "Insufficient data"
+        assert humanize("Hardware_Software_Defect") == "Hardware/software defect"
+        assert humanize("Consumable_Batch_Issue") == "Consumable/batch issue"
+        assert humanize("User_Setup_Error") == "User/setup error"
+        assert humanize("Clinical_Biological_Reaction") == "Clinical/biological reaction"
+
+    def test_readable_words_for_statuses(self):
+        assert humanize("safety_override") == "Safety override"
+        assert humanize("abstention") == "Insufficient data"
+        assert humanize("hallucination_warning") == "Ungrounded quote"
+        assert humanize("passed") == "Passed"
+
+    def test_blank_value(self):
+        assert humanize(None) == ""
+        assert humanize("") == ""
 
 
 class TestPayloadToRow:

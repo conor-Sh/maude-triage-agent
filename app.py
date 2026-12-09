@@ -17,8 +17,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+import altair as alt
 import streamlit as st
 
+from analytics import humanize as humanize_label
 from analytics import payload_to_row, summarise_payloads
 from corrections import Correction, detect_correction, join_phrases
 from data_loader import load_sample_events
@@ -612,6 +614,29 @@ def render_result(record: dict[str, Any], payload: dict[str, Any]) -> None:
         render_recall(payload["recall"], payload["recall_error"], len(payload["similar"]))
 
 
+def _count_bar_chart(counts: dict[str, int], scheme: str) -> alt.Chart:
+    """Horizontal bar chart with readable labels and its own colour palette."""
+    data = [
+        {"label": humanize_label(key), "count": count}
+        for key, count in counts.items()
+        if count
+    ]
+    chart = (
+        alt.Chart(alt.Data(values=data))
+        .mark_bar()
+        .encode(
+            x=alt.X("count:Q", title="Reports", axis=alt.Axis(tickMinStep=1)),
+            y=alt.Y("label:N", sort="-x", title=None),
+            color=alt.Color("label:N", scale=alt.Scale(scheme=scheme), legend=None),
+            tooltip=[
+                alt.Tooltip("label:N", title="Category"),
+                alt.Tooltip("count:Q", title="Reports"),
+            ],
+        )
+    )
+    return chart.properties(height=max(140, 30 * len(data)))
+
+
 def render_analytics(demo_payloads: dict[str, Any]) -> None:
     st.markdown("## Analytics")
     if not demo_payloads:
@@ -629,57 +654,61 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
     )
 
     col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Processed reports", total)
+    col1.metric("Reports processed", total)
     col2.metric("Clinical-harm rate", f"{summary['clinical_harm_rate']:.0%}")
-    col3.metric("Safety override (primary status)", guardrail_counts.get("safety_override", 0))
-    col4.metric("Abstentions", guardrail_counts.get("abstention", 0))
-    flag_col, _ = st.columns([1, 3])
-    flag_col.metric("Any safety override flag", summary["any_safety_override_flag_count"])
-    st.caption(
-        "Guardrail status is a mutually exclusive primary status, so a report can carry multiple "
-        "flags but is counted once. The Evaluation tab's safety-override catch count counts any "
-        "report with the override flag and may therefore be higher."
-    )
+    col3.metric("Urgent cases", summary["urgency_counts"].get("Urgent_Vigilance_Escalation", 0))
+    col4.metric("Safety overrides", guardrail_counts.get("safety_override", 0))
 
-    st.markdown("### Failure modes")
-    st.caption(
-        "Each demo report's extracted failure mode, with routing, harm, and guardrail outcome."
+    st.markdown(
+        f"**Safety checks:** {guardrail_counts.get('safety_override', 0)} safety overrides · "
+        f"{guardrail_counts.get('abstention', 0)} abstentions · "
+        f"{guardrail_counts.get('hallucination_warning', 0)} ungrounded quotes."
     )
-    rows = [payload_to_row(payload) for payload in demo_payloads.values()]
-    mode_rows = [
-        {
-            "report": row["report_key"],
-            "failure_mode": row["failure_mode"],
-            "owner": row["routed_to"],
-            "urgency": row["recommended_urgency"],
-            "harm": "yes" if row["clinical_harm_detected"] else "no",
-            "guardrail": row["guardrail_status"],
-        }
-        for row in rows
-    ]
-    st.dataframe(mode_rows, width="stretch", hide_index=True)
 
     left, right = st.columns(2)
     with left:
-        st.markdown("### Root cause category")
-        st.bar_chart({"count": summary["root_cause_counts"]}, horizontal=True)
-        st.markdown("### Failure mode")
-        st.bar_chart({"count": summary["failure_mode_counts"]}, horizontal=True)
-        st.markdown("### Owner")
-        st.bar_chart({"count": summary["owner_counts"]}, horizontal=True)
+        st.markdown("### Root cause")
+        if summary["root_cause_counts"]:
+            st.altair_chart(
+                _count_bar_chart(summary["root_cause_counts"], "tableau10"),
+                width="stretch",
+            )
+        else:
+            st.caption("No root-cause data.")
     with right:
-        st.markdown("### Urgency")
-        st.bar_chart({"count": summary["urgency_counts"]}, horizontal=True)
-        st.markdown("### Guardrail status")
-        st.bar_chart({"count": guardrail_counts}, horizontal=True)
+        st.markdown("### Owning team")
+        st.caption("The internal team that should review the case.")
+        if summary["owner_counts"]:
+            st.altair_chart(
+                _count_bar_chart(summary["owner_counts"], "set2"),
+                width="stretch",
+            )
+        else:
+            st.caption("No owning-team data.")
 
-    st.markdown("### Urgency × owner")
-    crosstab = summary["urgency_owner_crosstab"]
-    if crosstab:
-        rows = [{"owner": owner, **counts} for owner, counts in crosstab.items()]
-        st.dataframe(rows, width="stretch", hide_index=True)
+    st.markdown("### Urgency")
+    if summary["urgency_counts"]:
+        st.altair_chart(
+            _count_bar_chart(summary["urgency_counts"], "dark2"),
+            width="stretch",
+        )
     else:
-        st.caption("No cross-tab data.")
+        st.caption("No urgency data.")
+
+    st.markdown("### Reports")
+    st.caption("Each report's full extracted failure mode.")
+    rows = [payload_to_row(payload) for payload in demo_payloads.values()]
+    report_rows = [
+        {
+            "Report": row["report_key"],
+            "Failure mode": row["failure_mode"],
+            "Owning team": humanize_label(row["routed_to"]),
+            "Urgency": humanize_label(row["recommended_urgency"]),
+            "Clinical harm": "Yes" if row["clinical_harm_detected"] else "No",
+        }
+        for row in rows
+    ]
+    st.dataframe(report_rows, width="stretch", hide_index=True)
 
 
 def render_evaluation() -> None:
@@ -696,6 +725,19 @@ def render_evaluation() -> None:
 
     metadata = results.get("metadata", {})
     metrics = results.get("metrics", {})
+
+    st.markdown("### How this was evaluated")
+    st.info(
+        "Nineteen cached real MAUDE reports were run through the pipeline. Each model "
+        "output is compared with hand labels in `data/hand_labels.json`. The labels were "
+        "assigned by the author from the narratives and submitter event types, not by a "
+        "clinician or regulator. Precision, recall, and the accuracy figures are "
+        "illustrative agreement on this small set, not a validated benchmark."
+    )
+    st.caption(
+        "A clinical-harm label is positive when the narrative reports injury, emergency "
+        "care, hospitalisation, or death."
+    )
     st.caption(
         f"Generated {metadata.get('generated_at', 'unknown')} · "
         f"{metadata.get('report_count', 0)} cached reports · "
@@ -703,59 +745,14 @@ def render_evaluation() -> None:
         f"provider {metadata.get('provider', 'unknown')}"
     )
 
-    row1 = st.columns(4)
+    row1 = st.columns(3)
     row1[0].metric("Grounding pass rate", f"{metrics.get('grounding_pass_rate', 0):.0%}")
     row1[1].metric("Clinical-harm precision", f"{metrics.get('clinical_harm_precision', 0):.0%}")
     row1[2].metric("Clinical-harm recall", f"{metrics.get('clinical_harm_recall', 0):.0%}")
-    row1[3].metric("Avg latency", f"{metrics.get('average_latency_ms', 0):.0f} ms")
 
-    row2 = st.columns(4)
-    row2[0].metric("Safety overrides (net fired)", metrics.get("safety_override_count", 0))
-    row2[1].metric(
-        "Urgency actually raised",
-        metrics.get("safety_override_urgency_raised_count", 0),
-    )
-    row2[2].metric("Correct abstentions", metrics.get("correct_abstention_count", 0))
-    row2[3].metric("Est. total token cost", f"${metrics.get('estimated_total_cost_usd', 0):.4f}")
-    st.caption(
-        f"Grounding failures: {metrics.get('grounding_failure_count', 0)} · "
-        f"safety-override cases caught: {metrics.get('safety_override_caught_expected_count', 0)}"
-        f"/{metrics.get('safety_override_expected_count', 0)} expected · "
-        f"abstentions: {metrics.get('abstention_count', 0)}"
-    )
-
-    row3 = st.columns(4)
-    row3[0].metric("Root-cause accuracy", f"{metrics.get('root_cause_accuracy', 0):.0%}")
-    row3[1].metric("Routing accuracy", f"{metrics.get('routing_accuracy', 0):.0%}")
-    row3[2].metric("Recall-match accuracy", f"{metrics.get('recall_match_accuracy', 0):.0%}")
-    row3[3].metric("Reports with a recall match", metrics.get("recall_found_count", 0))
-    st.caption(
-        f"Labelled for root cause: {metrics.get('root_cause_labelled_count', 0)} · "
-        f"routing: {metrics.get('routing_labelled_count', 0)} · "
-        f"recall expectation: {metrics.get('recall_match_labelled_count', 0)}. "
-        "Accuracy compares the post-guardrail result against the illustrative hand labels."
-    )
-
-    st.markdown("### Urgency confusion vs submitter event_type")
-    confusion = results.get("urgency_confusion") or {}
-    if confusion:
-        rows = []
-        for event_type, counts in confusion.items():
-            rows.append({"event_type": event_type, **counts})
-        st.dataframe(rows, width="stretch", hide_index=True)
-    else:
-        st.caption("No confusion matrix recorded.")
-
-    st.markdown("### Per-report results")
-    per_report = results.get("per_report") or []
-    if per_report:
-        st.dataframe(per_report, width="stretch", hide_index=True)
-    else:
-        st.caption("No per-report rows recorded.")
-
-    with st.expander("Cost and methodology notes"):
-        st.write(metadata.get("cost_note", "No cost note recorded."))
-        st.write(metadata.get("label_note", "No label note recorded."))
+    row2 = st.columns(2)
+    row2[0].metric("Root-cause accuracy", f"{metrics.get('root_cause_accuracy', 0):.0%}")
+    row2[1].metric("Routing accuracy", f"{metrics.get('routing_accuracy', 0):.0%}")
 
 
 def render_about() -> None:
@@ -786,12 +783,23 @@ def render_about() -> None:
         submitter's event type, an evidence-anchored **Correction** callout says what
         changed in plain language. For example, report `10021422` is filed as
         `Malfunction`, but the model finds a hospitalisation, escalates to `Urgent`,
-        and routes to `Clinical_Safety`. Report `10007263` is also filed as
+        and routes to Clinical safety. Report `10007263` is also filed as
         `Malfunction`; its narrative describes a 4.3-instead-of-4.1 handling error and
-        a hospitalisation, and the model finds harm, sets `User_Setup_Error`, escalates
-        to `Urgent`, and routes to `Clinical_Safety`. The detection is deterministic
+        a hospitalisation, and the model finds harm, sets User/setup error, escalates
+        to `Urgent`, and routes to Clinical safety. The detection is deterministic
         over the committed data (`corrections.py`), never a hand-typed per-report list,
         and the report selector marks every correction case.
+
+        **Analytics and evaluation.** The Analytics tab is written in plain words:
+        labels read like "Urgent vigilance escalation", "QA engineering", or
+        "Insufficient data", and each chart has its own colours. It keeps only the
+        numbers that matter - reports processed, clinical-harm rate, urgent cases,
+        safety overrides, root-cause and owning-team breakdowns, urgency, and one
+        table with each report's full failure mode. "Owning team" means the internal
+        team that should review the case. The Evaluation tab explains its own method:
+        model output is compared with hand labels the author assigned from the
+        narratives, so precision and recall are illustrative agreement on a small
+        set, not a validated clinical benchmark.
 
         **The snapshot.** `data/demo_results.json` contains the full pipeline output
         for the 19 cached public reports. It is generated by `build_demo_results.py`
