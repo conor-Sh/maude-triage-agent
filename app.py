@@ -20,6 +20,7 @@ from typing import Any
 import streamlit as st
 
 from analytics import payload_to_row, summarise_payloads
+from corrections import Correction, detect_correction, join_phrases
 from data_loader import load_sample_events
 from guardrails import GuardrailResult
 from pipeline import payload_from_dict
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parent
 EVAL_PATH = ROOT / "data" / "eval_results.json"
 DEMO_PATH = ROOT / "data" / "demo_results.json"
 DEMO_REVIEW_LABEL = "Demo output - a person should review before any action."
+DEFAULT_REPORT_KEY = "10021422"
 
 st.set_page_config(
     page_title="MAUDE Triage Agent",
@@ -79,24 +81,6 @@ st.markdown(
         font-weight: 600;
       }
       .muted { color: #5b6475; font-size: 0.82rem; }
-      .meta-row {
-        display: flex;
-        gap: 0.5rem;
-        font-size: 0.8rem;
-        padding: 0.1rem 0;
-        border-bottom: 1px solid #eef1f6;
-        min-width: 0;
-      }
-      .meta-label {
-        color: #5b6475;
-        min-width: 6.4rem;
-        font-weight: 600;
-      }
-      .meta-value {
-        color: #1f2937;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
       .section-title {
         font-size: 0.72rem;
         text-transform: uppercase;
@@ -105,24 +89,12 @@ st.markdown(
         font-weight: 700;
         margin: 0.1rem 0 0.35rem;
       }
-      .field-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 0.45rem 1rem;
-        margin: 0.2rem 0 0.55rem;
-      }
       .field-label {
         color: #5b6475;
         font-size: 0.66rem;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         font-weight: 700;
-      }
-      .field-value {
-        color: #1f2937;
-        font-size: 0.84rem;
-        line-height: 1.28;
-        overflow-wrap: anywhere;
       }
       .quote-box {
         border-left: 3px solid #d7e3f1;
@@ -139,6 +111,120 @@ st.markdown(
         line-height: 1.35;
       }
       .check-list li { margin: 0.12rem 0; }
+      .prov-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.5rem;
+        margin: 0.15rem 0 0.55rem;
+      }
+      .prov-grid.with-safety {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.82fr);
+      }
+      .prov-card {
+        border: 1px solid #d9dee7;
+        border-radius: 0.5rem;
+        padding: 0.45rem 0.6rem;
+        background: #ffffff;
+        min-width: 0;
+      }
+      .prov-card.source { border-top: 3px solid #6b7a90; }
+      .prov-card.model { border-top: 3px solid #3b6fa8; }
+      .prov-card.safety { border-top: 3px solid #c2410c; background: #fff7ed; }
+      .prov-head {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.32rem;
+      }
+      .prov-title {
+        font-size: 0.66rem;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #5b6475;
+        font-weight: 700;
+      }
+      .prov-tag {
+        display: inline-block;
+        padding: 0.08rem 0.4rem;
+        border-radius: 999px;
+        font-size: 0.62rem;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+      .prov-tag.source { background: #eef1f6; color: #44506a; }
+      .prov-tag.model { background: #e8f0fb; color: #1f4f86; }
+      .prov-tag.safety { background: #ffedd5; color: #9a3412; }
+      .prov-rows { display: grid; gap: 0.18rem; }
+      .prov-row {
+        display: flex;
+        gap: 0.4rem;
+        min-width: 0;
+        font-size: 0.76rem;
+        line-height: 1.25;
+      }
+      .prov-label {
+        color: #5b6475;
+        min-width: 5.4rem;
+        font-weight: 600;
+        flex: 0 0 auto;
+      }
+      .prov-value {
+        color: #1f2937;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .correction-box {
+        border: 1px solid #f0b47a;
+        border-left: 5px solid #d97706;
+        background: #fffbeb;
+        border-radius: 0.5rem;
+        padding: 0.55rem 0.7rem;
+        margin: 0.1rem 0 0.55rem;
+        min-width: 0;
+      }
+      .correction-head {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.2rem;
+      }
+      .correction-tag {
+        display: inline-block;
+        padding: 0.1rem 0.45rem;
+        border-radius: 999px;
+        background: #b45309;
+        color: #ffffff;
+        font-size: 0.64rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .correction-title {
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #92400e;
+        font-weight: 700;
+      }
+      .correction-line {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #7c2d12;
+        line-height: 1.3;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .correction-quote {
+        border-left: 2px solid #e5b98a;
+        padding-left: 0.5rem;
+        margin-top: 0.3rem;
+        color: #78350f;
+        font-size: 0.76rem;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
     </style>
     """,
     unsafe_allow_html=True,
@@ -200,14 +286,6 @@ def highlight_quote(text: str, quote: str) -> str:
     return (before + "<mark>" + marked + "</mark>" + after).replace("\n", "<br>")
 
 
-def _join_phrases(phrases: list[str]) -> str:
-    if len(phrases) == 1:
-        return phrases[0]
-    if len(phrases) == 2:
-        return f"{phrases[0]} and {phrases[1]}"
-    return ", ".join(phrases[:-1]) + f", and {phrases[-1]}"
-
-
 def matched_phrases(guardrail: GuardrailResult) -> list[str]:
     """Plain-language names for the terms that triggered the safety check."""
     phrases: list[str] = []
@@ -238,7 +316,7 @@ def guardrail_banner(guardrail: GuardrailResult) -> None:
         else:
             message = "Flagged urgent - the model already rated this urgent and the safety check agrees."
         if phrases:
-            message += " The report mentions " + _join_phrases(phrases) + "."
+            message += " The report mentions " + join_phrases(phrases) + "."
         if "event_type:Death" in guardrail.safety_terms:
             message += " The submitter marked this as a death."
         if guardrail.abstained:
@@ -293,8 +371,41 @@ def reviewer_checklist(payload: dict[str, Any]) -> list[str]:
     return safety_items + items[: max(5 - len(safety_items), 0)]
 
 
-def render_metadata(record: dict[str, Any]) -> None:
-    rows = [
+def correction_for(record: dict[str, Any], payload: dict[str, Any]) -> Correction:
+    """Compare the source event_type with the model's own assessment."""
+    guardrail = payload["guardrails"]
+    model = payload["extraction_result"].extraction
+    return detect_correction(
+        record.get("event_type"),
+        model.model_dump(),
+        guardrail.original_urgency,
+    )
+
+
+def _prov_row(label: str, value: Any) -> str:
+    return (
+        f'<div class="prov-row"><span class="prov-label">{html.escape(label)}</span>'
+        f'<span class="prov-value">{html.escape(str(value or "—"))}</span></div>'
+    )
+
+
+def _prov_card(kind: str, tag: str, title: str, rows: list[tuple[str, Any]]) -> str:
+    body = "".join(_prov_row(label, value) for label, value in rows)
+    return (
+        f'<div class="prov-card {kind}">'
+        f'<div class="prov-head"><span class="prov-tag {kind}">{html.escape(tag)}</span>'
+        f'<span class="prov-title">{html.escape(title)}</span></div>'
+        f'<div class="prov-rows">{body}</div></div>'
+    )
+
+
+def render_provenance(record: dict[str, Any], payload: dict[str, Any]) -> None:
+    """Show what came from the report, what the model extracted, and any rule."""
+    guardrail = payload["guardrails"]
+    model = payload["extraction_result"].extraction
+    triage = guardrail.display_extraction
+
+    source_rows = [
         ("Report", record.get("mdr_report_key")),
         ("Brand", record.get("brand_name")),
         ("Event type", record.get("event_type")),
@@ -302,41 +413,96 @@ def render_metadata(record: dict[str, Any]) -> None:
         ("Manufacturer", record.get("manufacturer")),
         ("Product code", record.get("product_code")),
     ]
-    body = "".join(
-        f'<div class="meta-row"><span class="meta-label">{html.escape(label)}</span>'
-        f'<span class="meta-value">{html.escape(str(value or "—"))}</span></div>'
-        for label, value in rows
-    )
-    st.markdown(body, unsafe_allow_html=True)
+    model_rows = [
+        ("Device", triage.get("device_identified")),
+        ("Failure mode", triage.get("failure_mode")),
+        ("Root cause", humanize(model.root_cause_category)),
+        ("Clinical harm", "Yes" if model.clinical_harm_detected else "No"),
+        ("Urgency", humanize(guardrail.original_urgency)),
+        ("Owning team", humanize(model.routed_to)),
+    ]
+
+    safety_rows: list[tuple[str, Any]] = []
+    if guardrail.safety_override_triggered:
+        if guardrail.urgency_raised:
+            safety_rows.append(
+                (
+                    "Safety override",
+                    f"Fired - raised the urgency to {humanize(guardrail.final_urgency)}",
+                )
+            )
+        else:
+            safety_rows.append(("Safety override", "Fired - model already urgent"))
+    if guardrail.abstained:
+        safety_rows.append(("Abstention", "Report too thin to classify"))
+        if guardrail.final_urgency != guardrail.original_urgency:
+            safety_rows.append(
+                ("Urgency", f"\u2192 {humanize(guardrail.final_urgency)}")
+            )
+        if triage.get("routed_to") and triage.get("routed_to") != model.routed_to:
+            safety_rows.append(
+                ("Abstention reroute", f"Routed to {humanize(triage.get('routed_to'))}")
+            )
+
+    cards = [
+        _prov_card("source", "From report", "Submitter record", source_rows),
+        _prov_card("model", "Model", "Extracted assessment", model_rows),
+    ]
+    if safety_rows:
+        cards.append(_prov_card("safety", "Safety rule", "Deterministic check", safety_rows))
+
+    grid_class = "prov-grid with-safety" if safety_rows else "prov-grid"
+    st.markdown(f'<div class="{grid_class}">{"".join(cards)}</div>', unsafe_allow_html=True)
 
 
-def _field(label: str, value: str) -> str:
-    return (
-        f'<div><div class="field-label">{html.escape(label)}</div>'
-        f'<div class="field-value">{html.escape(value)}</div></div>'
+def render_correction(record: dict[str, Any], payload: dict[str, Any]) -> None:
+    """Show a prominent, evidence-anchored callout when the model corrects the label."""
+    correction = correction_for(record, payload)
+    if not correction.is_correction:
+        return
+    quote = payload["guardrails"].display_evidence_quote
+    st.markdown(
+        '<div class="correction-box">'
+        '<div class="correction-head"><span class="correction-tag">Correction</span>'
+        '<span class="correction-title">What the model corrected</span></div>'
+        f'<div class="correction-line">{html.escape(correction.summary())}</div>'
+        f'<div class="correction-quote">&ldquo;{html.escape(quote)}&rdquo;</div>'
+        "</div>",
+        unsafe_allow_html=True,
     )
+
+
+def notable_corrections(
+    corrections: dict[str, Correction],
+    records: dict[str, dict[str, Any]],
+    payloads: dict[str, dict[str, Any]],
+    limit: int = 3,
+) -> list[str]:
+    """Rank the strongest, most concrete, most recent correction cases."""
+
+    def has_decisive_root_cause(key: str) -> bool:
+        root_cause = payloads[key]["extraction_result"].extraction.root_cause_category
+        return bool(root_cause) and root_cause != "INSUFFICIENT_DATA"
+
+    ranked = [
+        (key, correction)
+        for key, correction in corrections.items()
+        if correction.is_correction
+    ]
+    ranked.sort(key=lambda item: item[0])
+    ranked.sort(
+        key=lambda item: str(records.get(item[0], {}).get("date_received") or ""),
+        reverse=True,
+    )
+    ranked.sort(key=lambda item: has_decisive_root_cause(item[0]), reverse=True)
+    ranked.sort(key=lambda item: len(item[1].reasons), reverse=True)
+    return [key for key, _ in ranked[:limit]]
 
 
 def render_classification_card(payload: dict[str, Any]) -> None:
     guardrail = payload["guardrails"]
-    triage = guardrail.display_extraction
     with st.container(border=True):
-        st.markdown("#### Classification")
-        fields = [
-            ("Failure mode", triage.get("failure_mode") or "—"),
-            ("Urgency", humanize(guardrail.final_urgency)),
-            ("Root cause", humanize(triage.get("root_cause_category"))),
-            ("Clinical harm", "Yes" if triage.get("clinical_harm_detected") else "No"),
-            ("Owning team", humanize(triage.get("routed_to"))),
-            ("Device", triage.get("device_identified") or "—"),
-        ]
-        st.markdown(
-            '<div class="field-grid">'
-            + "".join(_field(label, str(value)) for label, value in fields)
-            + "</div>",
-            unsafe_allow_html=True,
-        )
-
+        st.markdown("#### Evidence and review")
         st.markdown(
             '<div class="field-label">Verbatim evidence quote</div>',
             unsafe_allow_html=True,
@@ -386,11 +552,12 @@ def render_recall(
 
 def render_result(record: dict[str, Any], payload: dict[str, Any]) -> None:
     guardrail = payload["guardrails"]
+    render_provenance(record, payload)
+    render_correction(record, payload)
     guardrail_banner(guardrail)
 
     left, right = st.columns([1, 1], gap="large")
     with left:
-        render_metadata(record)
         st.markdown('<div class="section-title">Narrative</div>', unsafe_allow_html=True)
         highlighted = highlight_quote(
             guardrail.display_narrative, guardrail.display_evidence_quote
@@ -606,6 +773,26 @@ def render_about() -> None:
         verbatim quote, abstains on thin reports, and raises urgency when high-risk
         terms appear.
 
+        **What came from the report vs the model.** Every triage view opens with a
+        compact comparison. The source card is tagged **From report** and shows the
+        submitter's event type, brand, date received, manufacturer, and product code.
+        The model card is tagged **Model** and shows the extracted device, failure
+        mode, root cause, clinical-harm judgement, urgency, and owning team. If a
+        deterministic rule fires, a third case is tagged **Safety rule** and shows the
+        override or abstention. A reader can therefore tell what came from the source
+        and what the model added.
+
+        **What the model corrected.** When the model's assessment disagrees with the
+        submitter's event type, an evidence-anchored **Correction** callout says what
+        changed in plain language. For example, report `10021422` is filed as
+        `Malfunction`, but the model finds a hospitalisation, escalates to `Urgent`,
+        and routes to `Clinical_Safety`. Report `10007263` is also filed as
+        `Malfunction`; its narrative describes a 4.3-instead-of-4.1 handling error and
+        a hospitalisation, and the model finds harm, sets `User_Setup_Error`, escalates
+        to `Urgent`, and routes to `Clinical_Safety`. The detection is deterministic
+        over the committed data (`corrections.py`), never a hand-typed per-report list,
+        and the report selector marks every correction case.
+
         **The snapshot.** `data/demo_results.json` contains the full pipeline output
         for the 19 cached public reports. It is generated by `build_demo_results.py`
         and committed, so the same results appear on any laptop with no network. The
@@ -650,6 +837,22 @@ def main() -> None:
 
     keys = [event.get("mdr_report_key") for event in sample_events]
     by_key = {event.get("mdr_report_key"): event for event in sample_events}
+    corrections = {
+        key: correction_for(event, st.session_state.demo_payloads[key])
+        for key, event in by_key.items()
+        if key in st.session_state.demo_payloads
+    }
+
+    def report_label(key: str) -> str:
+        event = by_key[key]
+        label = (
+            f"{key} · {event.get('brand_name', 'unknown')[:34]} · "
+            f"{event.get('event_type', '')}"
+        )
+        correction = corrections.get(key)
+        if correction and correction.is_correction:
+            label += " · Correction"
+        return label
 
     header_left, header_right = st.columns([2, 1], vertical_alignment="bottom")
     with header_left:
@@ -663,19 +866,30 @@ def main() -> None:
     with header_right:
         if sample_events:
             if st.session_state.selected_key not in keys:
-                st.session_state.selected_key = keys[0]
+                st.session_state.selected_key = (
+                    DEFAULT_REPORT_KEY if DEFAULT_REPORT_KEY in keys else keys[0]
+                )
             st.session_state.selected_key = st.selectbox(
                 "Choose a cached report",
                 options=keys,
                 index=keys.index(st.session_state.selected_key),
-                format_func=lambda key: (
-                    f"{key} · {by_key[key].get('brand_name', 'unknown')[:34]} · "
-                    f"{by_key[key].get('event_type', '')}"
-                ),
+                format_func=report_label,
             )
         else:
             st.error("No cached reports found. Run `python data_loader.py` to build the cache.")
             st.session_state.selected_key = None
+
+    notable = notable_corrections(
+        corrections, by_key, st.session_state.demo_payloads
+    )
+    if notable:
+        labels = " · ".join(
+            f"{key} ({by_key[key].get('brand_name', 'unknown')[:24]})" for key in notable
+        )
+        st.caption(
+            f"Notable corrections: {labels}. Every correction case is marked in the "
+            "report selector; the callout above the narrative shows what the model changed."
+        )
 
     if not demo_serialized:
         st.warning(
