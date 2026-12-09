@@ -80,12 +80,15 @@ selected report it presents, in workflow order:
   report is too thin to classify. Raw flags stay in the collapsed audit log.
 - A **short reviewer checklist** derived from the classification fields: check the
   quote, confirm harm, verify the recall match, route to the owning team.
-- An **Analytics tab** aggregating failure mode, owner, urgency, guardrail status,
-  and clinical-harm rate. Guardrail status is a mutually exclusive *primary*
-  status, so a report carrying several flags is counted once; the tab also shows
-  the count of *any* safety-override flag, which can be higher.
-- An **Evaluation tab** that renders generated benchmark metrics, never hand-typed
-  ones.
+- An **Analytics tab** written in plain words: readable labels (for example
+  "Urgent vigilance escalation", "QA engineering", or "Insufficient data"),
+  distinct colours per chart, and only the numbers that matter - reports
+  processed, clinical-harm rate, urgent cases, safety overrides, root-cause and
+  owning-team breakdowns, urgency, and one table with each report's full failure
+  mode. "Owning team" means the internal team that should review the case.
+- An **Evaluation tab** that renders only the generated headline metrics and
+  explains how they were produced - the author-assigned hand labels and the small
+  illustrative set - never hand-typed numbers.
 
 The app always serves the **committed precomputed results** in
 `data/demo_results.json`, so it works with no API key and no quota. The triage view
@@ -369,11 +372,13 @@ patterns, not only single reports.
 ## Evaluation
 
 `evaluate.py` batch-runs the cached set and writes `data/eval_results.json`. The
-Streamlit Evaluation tab reads that file directly.
+Streamlit Evaluation tab reads that file directly and shows only the headline
+metrics.
 
-The hand-labelled set in `data/hand_labels.json` is deliberately small and was
-created by the prototype author for demonstration. It is **not** a
-clinician-validated benchmark.
+The hand-labelled set in `data/hand_labels.json` is deliberately small. Labels were
+assigned by the prototype author from the cached narratives and submitter event
+types, not by a clinician or regulator. Precision and recall are illustrative
+agreement on this small set, not a validated benchmark.
 
 Latest generated run (19 cached reports, Gemini):
 
@@ -384,40 +389,20 @@ Latest generated run (19 cached reports, Gemini):
 | Clinical-harm recall | 100% |
 | Root-cause accuracy | 63.2% |
 | Routing accuracy | 89.5% |
-| Recall-match accuracy | 68.4% |
-| Safety overrides (net fired) | 14 |
-| Safety-override cases caught | 10 / 10 expected |
-| Urgency actually raised by override | 1 |
-| Reports with a grounded model risk signal | 14 (28 signals) |
-| Ungrounded model risk signals | 0 |
-| Correct abstentions | 2 |
-| Grounding failures | 0 |
-| Average latency | ~2.0 s |
-| Estimated token cost | ~$0.0048 |
 
-Root-cause accuracy compares the post-guardrail `root_cause_category` to the
-illustrative hand labels, routing accuracy does the same for `routed_to`, and
-recall-match accuracy compares whether the tool found a recall to whether a
-relevant recall plausibly exists for that report. The labels are the author's
-judgement for demonstration, not a clinician- or regulator-validated ground truth.
-Abstention deliberately trades root-cause precision for safety, so a thin report
-can miss its root-cause label while still being correct to abstain; routing is
-similarly conservative, and the model sometimes over-escalates device failures that
-could interrupt therapy.
+A clinical-harm label is positive when the narrative reports injury, emergency
+care, hospitalisation, or death. Root-cause accuracy compares the post-guardrail
+`root_cause_category` to the hand label, and routing accuracy does the same for
+`routed_to`. The labels are the author's judgement for demonstration, not a
+clinician- or regulator-validated ground truth. Abstention deliberately trades
+root-cause precision for safety, so a thin report can miss its root-cause label
+while still being correct to abstain; routing is similarly conservative, and the
+model sometimes over-escalates device failures that could interrupt therapy.
 
 The override fires when the keyword floor matches high-risk terms or a
 verbatim-grounded model risk signal is present, even if the model already rated the
 case urgent; in that case the audit log records that urgency was already at the
-maximum and was not changed. The "urgency actually raised" metric counts the subset
-where the override changed the recommendation. "Safety overrides (net
-fired)" counts every report carrying the override flag, including reports that also
-carry an abstention or hallucination flag; the Analytics tab's "Safety override
-(primary status)" card applies the mutually exclusive precedence and can therefore
-be lower.
-
-Cost is an estimate using configurable per-million-token rates, not a provider
-invoice. The evaluation also records an urgency-vs-`event_type` confusion table and
-per-report rows.
+maximum and was not changed.
 
 ![Evaluation view](docs/screenshots/evaluation.png)
 
