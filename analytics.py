@@ -113,8 +113,14 @@ def summarise_rows(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         status = row.get("guardrail_status") or "passed"
         guardrail_counts[status] = guardrail_counts.get(status, 0) + 1
 
-    any_safety_override_flag_count = sum(
-        1 for row in row_list if "SAFETY_OVERRIDE_TRIGGERED" in (row.get("flags") or [])
+    def count_rows_with_any_flag(*flag_names: str) -> int:
+        wanted = set(flag_names)
+        return sum(1 for row in row_list if wanted.intersection(row.get("flags") or []))
+
+    any_safety_override_flag_count = count_rows_with_any_flag("SAFETY_OVERRIDE_TRIGGERED")
+    any_abstention_flag_count = count_rows_with_any_flag("INSUFFICIENT_DATA_ABSTENTION")
+    any_ungrounded_flag_count = count_rows_with_any_flag(
+        "HALLUCINATION_WARNING", "UNGROUNDED_RISK_SIGNAL"
     )
 
     harm_count = sum(1 for row in row_list if row.get("clinical_harm_detected"))
@@ -142,6 +148,8 @@ def summarise_rows(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "urgency_counts": urgency_counts,
         "guardrail_status_counts": guardrail_counts,
         "any_safety_override_flag_count": any_safety_override_flag_count,
+        "any_abstention_flag_count": any_abstention_flag_count,
+        "any_ungrounded_flag_count": any_ungrounded_flag_count,
         "clinical_harm_count": harm_count,
         "clinical_harm_rate": round(harm_rate, 4),
         "urgency_owner_crosstab": crosstab,

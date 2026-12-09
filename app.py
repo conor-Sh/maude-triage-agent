@@ -648,7 +648,6 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
 
     summary = summarise_payloads(demo_payloads.values())
     total = summary["total_reports"]
-    guardrail_counts = summary["guardrail_status_counts"]
     st.caption(
         f"Computed from {total} precomputed demo reports. No number on this tab is hand-typed."
     )
@@ -657,12 +656,12 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
     col1.metric("Reports processed", total)
     col2.metric("Clinical-harm rate", f"{summary['clinical_harm_rate']:.0%}")
     col3.metric("Urgent cases", summary["urgency_counts"].get("Urgent_Vigilance_Escalation", 0))
-    col4.metric("Safety overrides", guardrail_counts.get("safety_override", 0))
+    col4.metric("Safety overrides", summary["any_safety_override_flag_count"])
 
     st.markdown(
-        f"**Safety checks:** {guardrail_counts.get('safety_override', 0)} safety overrides · "
-        f"{guardrail_counts.get('abstention', 0)} abstentions · "
-        f"{guardrail_counts.get('hallucination_warning', 0)} ungrounded quotes."
+        f"**Safety checks:** {summary['any_safety_override_flag_count']} safety overrides · "
+        f"{summary['any_abstention_flag_count']} abstentions · "
+        f"{summary['any_ungrounded_flag_count']} ungrounded quotes."
     )
 
     left, right = st.columns(2)

@@ -147,7 +147,7 @@ class TestSummary:
             "hallucination_warning": 0,
         }
 
-    def test_any_safety_override_flag_counts_beyond_primary_status(self):
+    def test_any_flag_counts_include_reports_beyond_primary_status(self):
         rows = [
             row(report_key="R1", guardrail_status="passed", flags=[]),
             row(
@@ -157,6 +157,16 @@ class TestSummary:
             ),
             row(
                 report_key="R3",
+                guardrail_status="hallucination_warning",
+                flags=["HALLUCINATION_WARNING", "SAFETY_OVERRIDE_TRIGGERED"],
+            ),
+            row(
+                report_key="R4",
+                guardrail_status="passed",
+                flags=["UNGROUNDED_RISK_SIGNAL"],
+            ),
+            row(
+                report_key="R5",
                 guardrail_status="safety_override",
                 flags=["SAFETY_OVERRIDE_TRIGGERED"],
             ),
@@ -164,4 +174,6 @@ class TestSummary:
         summary = summarise_rows(rows)
         assert summary["guardrail_status_counts"]["abstention"] == 1
         assert summary["guardrail_status_counts"]["safety_override"] == 1
-        assert summary["any_safety_override_flag_count"] == 2
+        assert summary["any_safety_override_flag_count"] == 3
+        assert summary["any_abstention_flag_count"] == 1
+        assert summary["any_ungrounded_flag_count"] == 2
