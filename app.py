@@ -670,7 +670,7 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
         if summary["root_cause_counts"]:
             st.altair_chart(
                 _count_bar_chart(summary["root_cause_counts"], "tableau10"),
-                width="stretch",
+                use_container_width=True,
             )
         else:
             st.caption("No root-cause data.")
@@ -680,7 +680,7 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
         if summary["owner_counts"]:
             st.altair_chart(
                 _count_bar_chart(summary["owner_counts"], "set2"),
-                width="stretch",
+                use_container_width=True,
             )
         else:
             st.caption("No owning-team data.")
@@ -689,7 +689,7 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
     if summary["urgency_counts"]:
         st.altair_chart(
             _count_bar_chart(summary["urgency_counts"], "dark2"),
-            width="stretch",
+            use_container_width=True,
         )
     else:
         st.caption("No urgency data.")
@@ -707,7 +707,7 @@ def render_analytics(demo_payloads: dict[str, Any]) -> None:
         }
         for row in rows
     ]
-    st.dataframe(report_rows, width="stretch", hide_index=True)
+    st.dataframe(report_rows, use_container_width=True, hide_index=True)
 
 
 def render_evaluation() -> None:
@@ -724,13 +724,14 @@ def render_evaluation() -> None:
 
     metadata = results.get("metadata", {})
     metrics = results.get("metrics", {})
+    report_count = metadata.get("report_count", 0)
 
     st.markdown("### How this was evaluated")
     st.info(
-        "Nineteen cached real MAUDE reports were run through the pipeline. Each model "
-        "output is compared with hand labels in `data/hand_labels.json`. The labels were "
-        "assigned by the author from the narratives and submitter event types, not by a "
-        "clinician or regulator. Precision, recall, and the accuracy figures are "
+        f"{report_count} cached real MAUDE reports were run through the pipeline. Each "
+        "model output is compared with hand labels in `data/hand_labels.json`. The labels "
+        "were assigned by the author from the narratives and submitter event types, not by "
+        "a clinician or regulator. Precision, recall, and the accuracy figures are "
         "illustrative agreement on this small set, not a validated benchmark."
     )
     st.caption(
@@ -739,7 +740,7 @@ def render_evaluation() -> None:
     )
     st.caption(
         f"Generated {metadata.get('generated_at', 'unknown')} · "
-        f"{metadata.get('report_count', 0)} cached reports · "
+        f"{report_count} cached reports · "
         f"model {metadata.get('model', 'unknown')} · "
         f"provider {metadata.get('provider', 'unknown')}"
     )
